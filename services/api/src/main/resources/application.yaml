@@ -6,6 +6,29 @@ spring:
     import:
       - optional:file:.env[.properties]
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: /
+    publisher-confirm-typ: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 5
+        retry:
+          acknowledge-mode: auto
+          prefetch: 5
+          retry:
+            enabled: true
+            max-attempts: 3
+            initial-interval: 2s
+            multiplier: 2
+          default-requeue-rejected: false
+
+
   datasource:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
@@ -25,3 +48,10 @@ spring:
 jwt:
   expiration: ${JWT_EXPIRATION:900000}
   key: ${JWT_KEY}
+
+# Override these values before deploying outside a development environment.
+app:
+  admin:
+    email: ${ADMIN_EMAIL:admin@gluco.local}
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:admin123}
