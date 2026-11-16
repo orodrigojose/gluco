@@ -1,8 +1,16 @@
-import { consumeMessages } from "./rabbit/consumer";
-import AnalyzeService from "./services/analyze.service";
+import AnalyzeService from "./services/analyze/analyze.service";
+import KafkaService from "./services/kafka/kafka.service";
 
-const analyzeService = new AnalyzeService();
+const kafkaService = new KafkaService();
+const analyzeService = new AnalyzeService(kafkaService);
 
-consumeMessages("analysis.requested", (gluco, channel) =>
-	analyzeService.run(gluco, channel),
+await kafkaService.start("analysis.requested", (message) =>
+	analyzeService.run(message),
 );
+
+const shutdown = async () => {
+	await kafkaService.shutdown();
+};
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
