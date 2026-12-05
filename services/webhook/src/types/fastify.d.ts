@@ -1,10 +1,7 @@
-import { Channel, Connection } from "amqplib";
+import type KafkaService from "../services/kafka.service";
 
 declare module "fastify" {
   interface FastifyInstance {
-    rabbit: {
-      channel: Channel;
-      connection: Connection;
-    };
+    kafka: KafkaService;
   }
 }

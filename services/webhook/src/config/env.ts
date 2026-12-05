@@ -5,8 +5,6 @@ import type { Env } from "../types";
 dotenv.config();
 
 export const env: Env = {
-    RABBITMQ_USER: process.env.RABBITMQ_USER!,
-    RABBITMQ_PASS: process.env.RABBITMQ_PASS!,
-    RABBITMQ_HOST: process.env.RABBITMQ_HOST!,
-    RABBITMQ_PORT: parseInt(process.env.RABBITMQ_PORT!),
+  KAFKA_BROKERS: process.env.KAFKA_BROKERS ?? "localhost:9092",
+  KAFKA_CLIENT_ID: process.env.KAFKA_CLIENT_ID ?? "gluco-webhook",
 }

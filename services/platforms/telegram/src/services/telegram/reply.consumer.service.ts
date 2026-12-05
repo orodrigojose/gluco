@@ -1,8 +1,61 @@
-import amqp from "amqplib";
-import { env } from "../../config/env";
+import { KafkaService } from "../kafka/kafka.service";
 
-const EXCHANGE = "glucose.analysis.completed";
-const QUEUE = "replies.telegram";
+const TOPIC = "notification.telegram.requested";
+
+type TelegramNotification = {
+  analysis?: { recommendation?: unknown };
+  recommendation?: unknown;
+  replyContext?: {
+    chatId?: unknown;
+    messageId?: unknown;
+  };
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseNotification(content: string) {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    console.error("Discarding invalid Telegram notification: malformed JSON");
+    return undefined;
+  }
+
+  if (!isRecord(parsed)) {
+    console.error("Discarding invalid Telegram notification: expected an object");
+    return undefined;
+  }
+
+  const notification = parsed as TelegramNotification;
+  const recommendation = isRecord(notification.analysis)
+    ? notification.analysis.recommendation
+    : notification.recommendation;
+  const replyContext = isRecord(notification.replyContext)
+    ? notification.replyContext
+    : undefined;
+  const chatId = replyContext?.chatId;
+  const messageId = replyContext?.messageId;
+
+  if (typeof recommendation !== "string" || recommendation.trim().length === 0) {
+    console.error("Discarding invalid Telegram notification: missing recommendation");
+    return undefined;
+  }
+
+  if (typeof chatId !== "number") {
+    console.error("Discarding Telegram notification: missing replyContext.chatId");
+    return undefined;
+  }
+
+  return {
+    chatId,
+    messageId: typeof messageId === "number" ? messageId : undefined,
+    recommendation,
+  };
+}
 
 export const startTelegramReplyConsumer = async (bot: {
   telegram: {
@@ -13,48 +66,23 @@ export const startTelegramReplyConsumer = async (bot: {
     ) => Promise<unknown>;
   };
 }) => {
-  const RABBITMQ_USER = env.RABBITMQ_USER;
-  const RABBITMQ_PASS = env.RABBITMQ_PASS;
-  const RABBITMQ_HOST = env.RABBITMQ_HOST;
-  const RABBITMQ_PORT = env.RABBITMQ_PORT;
+  const kafkaService = new KafkaService();
 
-  const connection = await amqp.connect(
-    `amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@${RABBITMQ_HOST}:${RABBITMQ_PORT}`,
-  );
+  await kafkaService.start(TOPIC, async (content) => {
+    const notification = parseNotification(content);
+    if (!notification) return;
 
-  const channel = await connection.createChannel();
-  await channel.assertExchange(EXCHANGE, "topic", { durable: true });
-  await channel.assertQueue(QUEUE, { durable: true });
-  await channel.bindQueue(QUEUE, EXCHANGE, "analysis.completed.telegram");
+    const sendOptions = notification.messageId
+      ? { reply_parameters: { message_id: notification.messageId } }
+      : undefined;
 
-  await channel.consume(QUEUE, async (message) => {
-    if (!message) return;
-
-    try {
-      const result = JSON.parse(message.content.toString());
-      const { chatId, messageId } = result.replyContext ?? {};
-
-      if (typeof chatId !== "number")
-        throw new Error("Telegram reply is missing replyContext.chatId");
-
-      const sendOptions =
-        typeof messageId === "number"
-          ? { reply_parameters: { message_id: messageId } }
-          : undefined;
-
-      await bot.telegram.sendMessage(
-        chatId,
-        result.analysis.recommendation,
-        sendOptions,
-      );
-
-      channel.ack(message);
-    } catch (error) {
-      console.error("Failed to send Telegram reply: ", error);
-      channel.nack(message, false, false);
-    }
+    await bot.telegram.sendMessage(
+      notification.chatId,
+      notification.recommendation,
+      sendOptions,
+    );
   });
 
-  console.log(`Waiting for messages in ${QUEUE}`);
-  return { connection, channel };
+  console.log(`Waiting for messages in Kafka topic ${TOPIC}`);
+  return kafkaService;
 };

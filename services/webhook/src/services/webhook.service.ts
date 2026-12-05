@@ -1,17 +1,24 @@
-import type { Channel } from "amqplib";
-import { sendMessage } from "../rabbit/producer";
+import KafkaService from "./kafka.service";
 import type { GlucoIntegration } from "../types";
 
-export default class WebHookService {
-  constructor (private channel: Channel) {}
+const ANALYSIS_REQUESTED_TOPIC = "analysis.requested";
 
-  sendGlucoToQueue = async (gluco: GlucoIntegration) => { 
-    const queue = "analysis.requested";
-    const response = await sendMessage(
-      queue,
-      JSON.stringify(gluco),
-      this.channel
+export default class WebHookService {
+  constructor(private readonly kafka: KafkaService) {}
+
+  sendGlucoToQueue = async (gluco: GlucoIntegration) => {
+    const payload = {
+      ...gluco,
+      source: gluco.source.toUpperCase(),
+    };
+    const key = gluco.replyContext?.chatId?.toString() ?? payload.source;
+
+    await this.kafka.publish(
+      ANALYSIS_REQUESTED_TOPIC,
+      key,
+      JSON.stringify(payload),
     );
-    return response;
+
+    return { message: "Registro recebido e enviado para análise." };
   }
 }

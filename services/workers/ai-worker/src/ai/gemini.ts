@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import prompt from "../config/prompt";
+import prompt from "../config/ai/prompt";
 import { env } from "../config/env";
 
 import type { Prompt } from "../types";

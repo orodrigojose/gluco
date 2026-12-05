@@ -1,18 +1,15 @@
-export enum Source {
-  TELEGRAM,
-  WHATSAPP,
-  DISCORD
-}
+export type Source = "telegram" | "whatsapp" | "discord";
 
 export type GlucoIntegration = {
   source: Source,
-  messageId: number,
-  message: string
+  message: string,
+  replyContext?: {
+    chatId?: number;
+    messageId?: number;
+  };
 }
 
 export type Env = {
-  RABBITMQ_HOST: string;
-  RABBITMQ_USER: string;
-  RABBITMQ_PASS: string;
-  RABBITMQ_PORT: number;
+  KAFKA_BROKERS: string,
+  KAFKA_CLIENT_ID: string,
 };

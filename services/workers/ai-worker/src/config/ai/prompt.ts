@@ -1,4 +1,4 @@
-import type { Prompt } from "../types";
+import type { Prompt } from "../../types";
 
 const config: Prompt = {
   model: "gemini-3.5-flash",

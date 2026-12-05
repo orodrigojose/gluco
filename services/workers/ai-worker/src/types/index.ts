@@ -4,13 +4,25 @@ export type Prompt = {
 };
 
 export type Env = {
-  RABBITMQ_HOST: string;
-  RABBITMQ_USER: string;
-  RABBITMQ_PASS: string;
-  RABBITMQ_PORT: number;
+  KAFKA_BROKERS: string;
+  KAFKA_CLIENT_ID: string;
+  KAFKA_CONSUMER_GROUP: string;
   GEMINI_API_KEY: string;
   API_URL: string;
 };
+
+export type MessageHandler = (message: string) => Promise<void>;
+
+export type MessagePublisher = {
+  publish(topic: string, key: string, value: string): Promise<void>;
+};
+
+export class InvalidMessageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidMessageError";
+  }
+}
 
 export enum Source {
   TELEGRAM = "TELEGRAM",

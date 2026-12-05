@@ -20,7 +20,17 @@ class Bot {
 
   public async start() {
     this.setup();
-    await startTelegramReplyConsumer(this.bot);
+
+    const kafkaService = await startTelegramReplyConsumer(this.bot);
+    const shutdownConsumer = () => {
+      void kafkaService.shutdown().catch((error: unknown) => {
+        console.error("Failed to shut down Telegram Kafka consumer", error);
+      });
+    };
+
+    process.once("SIGINT", shutdownConsumer);
+    process.once("SIGTERM", shutdownConsumer);
+
     this.bot.launch(() => console.log("Bot running..."));
   }
 }
