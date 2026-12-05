@@ -17,13 +17,12 @@ export type Context = TelegrafContext & {
 };
 
 export type Env = {
-  BOT_TOKEN: string;
   USER_ID: number;
+  BOT_TOKEN: string;
   WEBHOOK_URL: string;
-  RABBITMQ_HOST: string;
-  RABBITMQ_USER: string;
-  RABBITMQ_PASS: string;
-  RABBITMQ_PORT: number;
+  KAFKA_BROKERS: string;
+  KAFKA_CLIENT_ID: string;
+  KAFKA_CONSUMER_GROUP: string;
 }
 
 export type Command<T = void> = {

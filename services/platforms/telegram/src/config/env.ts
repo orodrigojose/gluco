@@ -4,11 +4,10 @@ import type { Env } from "../types";
 dotenv.config();
 
 export const env: Env = {
-  BOT_TOKEN: process.env.TELEGRAM_TOKEN!,
   USER_ID: parseInt(process.env.TELEGRAM_USERID!, 10)!,
+  BOT_TOKEN: process.env.TELEGRAM_TOKEN!,
   WEBHOOK_URL: process.env.WEBHOOK_URL!,
-  RABBITMQ_HOST: process.env.RABBITMQ_HOST!,
-  RABBITMQ_USER: process.env.RABBITMQ_USER!,
-  RABBITMQ_PASS: process.env.RABBITMQ_PASS!,
-  RABBITMQ_PORT: parseInt(process.env.RABBITMQ_PORT!),
+  KAFKA_BROKERS: process.env.KAFKA_BROKERS!,
+  KAFKA_CLIENT_ID: process.env.KAFKA_CLIENT_ID!,
+  KAFKA_CONSUMER_GROUP: process.env.KAFKA_CONSUMER_GROUP!
 };
