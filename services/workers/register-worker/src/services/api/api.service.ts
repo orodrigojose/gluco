@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from "axios";
-import { env } from "../config/env";
+import { env } from "../../config/env";
 
 const config: AxiosRequestConfig = {
   baseURL: env.API_URL,

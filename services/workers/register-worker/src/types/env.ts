@@ -1,7 +1,6 @@
 export type Env = {
-  RABBITMQ_HOST: string;
-  RABBITMQ_USER: string;
-  RABBITMQ_PASS: string;
-  RABBITMQ_PORT: number;
+  KAFKA_BROKERS: string;
+  KAFKA_CLIENT_ID: string;
+  KAFKA_CONSUMER_GROUP: string;
   API_URL: string;
 };
