@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseDTO;
+import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseResponseDTO;
 import dev.rodrigojse.api.interfaces.http.common.ApiResponse;
 import jakarta.validation.Valid;
 
@@ -34,28 +35,31 @@ public class GlucoseController {
     private final DeleteByIdGlucoseUseCase deleteByIdGlucoseUseCase;
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<GlucoseDTO>> get(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> get(@PathVariable UUID id) {
+        GlucoseResponseDTO data = GlucoseResponseDTO.from(getByIdGlucoseUseCase.execute(id));
         return ResponseEntity.ok(ApiResponse.success(
-                getByIdGlucoseUseCase.execute(id),
+                data,
                 "Glucose record retrieved successfully"
         ));
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<GlucoseDTO>>> getAll() throws Exception {
-        return ResponseEntity.ok(ApiResponse.success(getAllGlucoseUseCase.execute(), "Glucose record retrieved successfully"));
+    public ResponseEntity<ApiResponse<List<GlucoseResponseDTO>>> getAll() throws Exception {
+        var response = getAllGlucoseUseCase.execute().stream().map(GlucoseResponseDTO::from).toList();
+        return ResponseEntity.ok(ApiResponse.success(response, "Glucose record retrieved successfully"));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<ApiResponse<GlucoseDTO>> create(@RequestBody @Valid GlucoseDTO dto) throws Exception {
-        var response = createGlucoseUseCase.execute(dto);
+    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> create(@RequestBody @Valid GlucoseDTO dto) throws Exception {
+        var response = GlucoseResponseDTO.from(createGlucoseUseCase.execute(dto));
         return ResponseEntity.ok(ApiResponse.success(response, "Glucose record created successfully"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<GlucoseDTO>> update(@PathVariable UUID id, @RequestBody GlucoseDTO dto) {
-        return ResponseEntity.ok(ApiResponse.success(updateGlucoseUseCase.execute(id, dto), "Glucose record updated successfully"));
+    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> update(@PathVariable UUID id, @RequestBody GlucoseDTO dto) {
+        var response = GlucoseResponseDTO.from(updateGlucoseUseCase.execute(id, dto));
+        return ResponseEntity.ok(ApiResponse.success(response, "Glucose record updated successfully"));
     }
 
     @DeleteMapping("/{id}")
