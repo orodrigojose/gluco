@@ -7,9 +7,10 @@ interface ReadingTableProps {
   labelledBy: string;
   range?: Pick<AppSettings, 'targetMin' | 'targetMax'>;
   onDelete?: (id: string) => void;
+  featuredRecommendationId?: string;
 }
 
-export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTableProps) {
+export function ReadingTable({ records, labelledBy, range, onDelete, featuredRecommendationId }: ReadingTableProps) {
   return (
     <table className={onDelete ? 'reading-table has-actions' : 'reading-table'} aria-labelledby={labelledBy}>
       <thead>
@@ -41,7 +42,9 @@ export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTa
                 {record.insulinUnits != null && <p className="reading-table-note">Insulina · {formatInsulinUnits(record.insulinUnits)}</p>}
                 {context && <p className="reading-table-note" style={{ color: context.color }}>{context.label}</p>}
                 {note && <p className="reading-table-note">{note}</p>}
-                {record.recommendation && <p className="reading-table-note">{record.recommendation}</p>}
+                {record.recommendation?.trim() && record.id !== featuredRecommendationId && (
+                  <p className="reading-table-note">{record.recommendation}</p>
+                )}
               </td>
               <td>
                 <span className="reading-table-source">
