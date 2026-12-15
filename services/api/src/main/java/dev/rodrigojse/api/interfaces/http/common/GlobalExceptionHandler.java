@@ -1,6 +1,7 @@
 package dev.rodrigojse.api.interfaces.http.common;
 
 import dev.rodrigojse.api.domain.exception.GlucoseNotFoundException;
+import dev.rodrigojse.api.domain.exception.MealMeasurementConflictException;
 import dev.rodrigojse.api.domain.exception.UserNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,13 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(MealMeasurementConflictException.class)
+    public ResponseEntity<ErrorResponse> handleMealMeasurementConflict(MealMeasurementConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
+                Map.of(), ex.getMessage(), HttpStatus.CONFLICT.value(), LocalDateTime.now()
+        ));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         Map<String, String> errors = Map.of("error", ex.getMessage());

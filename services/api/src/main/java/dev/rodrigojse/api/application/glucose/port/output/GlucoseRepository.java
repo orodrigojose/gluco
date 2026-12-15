@@ -11,11 +11,17 @@ import java.util.UUID;
 public interface GlucoseRepository {
     Optional<Glucose> findById(UUID id);
 
+    Optional<Glucose> findByIdForUpdate(UUID id);
+
     List<Glucose> findAll();
 
     Glucose save(Glucose glucose);
 
     boolean existsByMealPeriodAndCreatedAtBetween(MealPeriod mealPeriod, LocalDateTime start, LocalDateTime end);
+
+    void lockMealForDay(MealPeriod mealPeriod, LocalDateTime start);
+
+    Optional<Glucose> findMealForUpdate(MealPeriod mealPeriod, LocalDateTime start, LocalDateTime end);
 
     void deleteById(UUID id);
 }

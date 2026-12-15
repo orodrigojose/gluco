@@ -36,8 +36,9 @@ const config: Prompt = {
     2. value
 
       * Extraia o valor numérico da glicemia informado na mensagem.
-      * Retorne apenas o número.
-      * Caso não seja possível identificar um valor de glicemia, retorne null.
+      * Use value apenas para uma leitura sem indicação de antes ou depois da refeição.
+      * Se a leitura for identificada como antes ou depois, use o campo correspondente e não duplique o valor.
+      * Sem leitura que se encaixe em value, retorne null.
 
     3. message
 
@@ -54,6 +55,7 @@ const config: Prompt = {
 
       * Gere uma recomendação curta e objetiva baseada exclusivamente nas informações presentes na mensagem.
       * Não faça diagnóstico.
+      * Não sugira doses de insulina.
       * Não invente sintomas ou condições não mencionados.
       * Quando houver indicação de possível hipoglicemia, hiperglicemia ou situação potencialmente urgente, oriente o usuário a seguir seu plano de cuidados previamente estabelecido e, quando apropriado, procurar atendimento médico.
       * Caso a mensagem não contenha informação suficiente para uma recomendação específica, retorne uma orientação genérica e segura.
@@ -77,6 +79,13 @@ const config: Prompt = {
       * Se não for possível determinar o período com segurança, retorne null.
       * Não deduza o período apenas pelo horário da mensagem, a menos que essa informação seja explicitamente fornecida.
 
+    7. beforeMeal, afterMeal e insulinUnits
+
+      * beforeMeal é a glicemia explicitamente medida antes da refeição. afterMeal é a glicemia explicitamente medida depois dela.
+      * insulinUnits é a quantidade de unidades de insulina que a pessoa diz ter aplicado para essa refeição.
+      * Extraia apenas dados explícitos. Retorne null para cada campo ausente, ambíguo ou referente a outra refeição.
+      * Preserve valores fracionários em insulinUnits, convertendo vírgula decimal em ponto. Não trate doses planejadas ou recomendadas como aplicadas.
+
     ### Formato obrigatório da resposta
 
     Retorne **somente um JSON válido**, sem Markdown, sem comentários, sem explicações e sem texto antes ou depois do JSON.
@@ -89,7 +98,10 @@ const config: Prompt = {
       "message": "<mensagem original>",
       "note": "<observação relevante ou null>",
       "recommendation": "<recomendação>",
-      "mealPeriod": "<BREAKFAST|LUNCH|SNACK|DINNER ou null>"
+      "mealPeriod": "<BREAKFAST|LUNCH|SNACK|DINNER ou null>",
+      "beforeMeal": null,
+      "afterMeal": null,
+      "insulinUnits": null
     }
 
     ### Exemplo
@@ -105,11 +117,14 @@ const config: Prompt = {
 
     {
       "source": "WHATSAPP",
-      "value": 220,
+      "value": null,
       "message": "diabetes 220 pos almoço, comi um doce pq abaixou e não tirei o destro",
       "note": "comi um doce pq abaixou e não tirei o destro",
       "recommendation": "Monitore a glicemia novamente e siga seu plano de cuidados para correção da glicemia. Se apresentar sintomas importantes ou alteração significativa da glicemia, procure orientação médica.",
-      "mealPeriod": "LUNCH"
+      "mealPeriod": "LUNCH",
+      "beforeMeal": null,
+      "afterMeal": 220,
+      "insulinUnits": null
     }
 
     Mensagem de entrada logo abaixo:

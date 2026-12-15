@@ -1225,6 +1225,8 @@ textarea {
 
 .reading-table th:first-child { width: 22%; }
 .reading-table th:nth-child(2) { width: 38%; }
+.meal-table th:nth-child(2) { width: auto; }
+.meal-table tbody th { border-top: 1px solid var(--border); }
 .reading-table.has-actions th:last-child { width: 54px; }
 .reading-table.has-actions th:last-child,
 .reading-table.has-actions td:last-child { padding-inline: 4px; }

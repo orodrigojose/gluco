@@ -3,6 +3,7 @@ import { KafkaService } from "../kafka/kafka.service";
 const TOPIC = "notification.telegram.requested";
 
 type TelegramNotification = {
+  saved?: boolean;
   analysis?: { recommendation?: unknown };
   recommendation?: unknown;
   replyContext?: {
@@ -53,7 +54,7 @@ function parseNotification(content: string) {
   return {
     chatId,
     messageId: typeof messageId === "number" ? messageId : undefined,
-    recommendation,
+    text: notification.saved === true ? `Registro salvo.\n\n${recommendation}` : recommendation,
   };
 }
 
@@ -78,7 +79,7 @@ export const startTelegramReplyConsumer = async (bot: {
 
     await bot.telegram.sendMessage(
       notification.chatId,
-      notification.recommendation,
+      notification.text,
       sendOptions,
     );
   });

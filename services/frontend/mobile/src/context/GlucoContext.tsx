@@ -60,7 +60,7 @@ export function GlucoProvider({ children }: { children: React.ReactNode }) {
   const addReading = useCallback(
     async (payload: CreateGlucosePayload) => {
       const created = await glucoApi.create(settings, payload);
-      setRecords((prev) => [created, ...prev]);
+      setRecords((prev) => [created, ...prev.filter((record) => record.id !== created.id)]);
     },
     [settings]
   );
@@ -106,8 +106,6 @@ export function GlucoProvider({ children }: { children: React.ReactNode }) {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         onSubmit={addReading}
-        targetMin={settings.targetMin}
-        targetMax={settings.targetMax}
         initialMealPeriod={initialMeal}
       />
     </GlucoContext.Provider>

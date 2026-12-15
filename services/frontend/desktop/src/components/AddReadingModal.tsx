@@ -32,20 +32,27 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
     if (submitting) return;
 
     const data = new FormData(event.currentTarget);
-    const value = Number(data.get('value'));
+    const beforeMeal = data.get('beforeMeal') ? Number(data.get('beforeMeal')) : null;
+    const afterMeal = data.get('afterMeal') ? Number(data.get('afterMeal')) : null;
+    const insulin = String(data.get('insulinUnits') ?? '').trim().replace(',', '.');
+    const insulinUnits = insulin ? Number(insulin) : null;
     const mealPeriod = data.get('mealPeriod') as MealPeriod;
     const source = data.get('source') as Source;
     const note = String(data.get('note') ?? '').trim();
 
-    if (!Number.isInteger(value) || value < 20 || value > 600) {
-      setError('Informe um valor inteiro entre 20 e 600 mg/dL.');
+    if (beforeMeal === null && afterMeal === null && insulinUnits === null) {
+      setError('Preencha pelo menos um dos três campos.');
+      return;
+    }
+    if (insulinUnits !== null && !/^\d{1,9}(\.\d{1,3})?$/.test(insulin)) {
+      setError('Informe as unidades de insulina com até três casas decimais, por exemplo, 2,5.');
       return;
     }
 
     setError(null);
     setSubmitting(true);
     try {
-      await onSubmit({ value, mealPeriod, source, note: note || undefined });
+      await onSubmit({ beforeMeal, afterMeal, insulinUnits, mealPeriod, source, note: note || undefined });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao salvar a leitura.');
@@ -71,11 +78,6 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
       </div>
 
       <form onSubmit={handleSubmit} className="gluco-modal-form">
-        <div className="field-group">
-          <label htmlFor="glucose-value">Glicemia (mg/dL)</label>
-          <input id="glucose-value" name="value" type="number" inputMode="numeric" min={20} max={600} step={1} required ref={valueRef} className="gluco-input" />
-        </div>
-
         <div className="reading-form-row">
           <div className="field-group">
             <label htmlFor="glucose-meal">Refeição</label>
@@ -90,6 +92,21 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
               {ALL_SOURCES.map((source) => <option key={source} value={source}>{SOURCE_META[source].label}</option>)}
             </select>
           </div>
+        </div>
+
+        <div className="reading-form-row">
+          <div className="field-group">
+            <label htmlFor="glucose-before">Antes (mg/dL)</label>
+            <input id="glucose-before" name="beforeMeal" type="number" inputMode="numeric" min={20} max={600} step={1} ref={valueRef} className="gluco-input" />
+          </div>
+          <div className="field-group">
+            <label htmlFor="glucose-after">Depois (mg/dL)</label>
+            <input id="glucose-after" name="afterMeal" type="number" inputMode="numeric" min={20} max={600} step={1} className="gluco-input" />
+          </div>
+        </div>
+        <div className="field-group">
+          <label htmlFor="glucose-insulin">Insulina aplicada (U)</label>
+          <input id="glucose-insulin" name="insulinUnits" type="text" inputMode="decimal" className="gluco-input" />
         </div>
 
         <div className="field-group">

@@ -4,6 +4,7 @@ import dev.rodrigojse.api.application.glucose.port.output.GlucoseRepository;
 import dev.rodrigojse.api.domain.glucose.Glucose;
 import dev.rodrigojse.api.domain.glucose.MealPeriod;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -16,11 +17,17 @@ import java.util.UUID;
 public class GlucoseRepositoryAdapter implements GlucoseRepository {
     private final SpringDataGlucoseRepository repository;
     private final GlucosePersistenceMapper mapper;
+    private final JdbcTemplate jdbc;
 
     @Override
     public Optional<Glucose> findById(UUID id) {
         return repository.findById(id)
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<Glucose> findByIdForUpdate(UUID id) {
+        return repository.findGlucoseById(id).map(mapper::toDomain);
     }
 
     @Override
@@ -39,6 +46,21 @@ public class GlucoseRepositoryAdapter implements GlucoseRepository {
     @Override
     public boolean existsByMealPeriodAndCreatedAtBetween(MealPeriod mealPeriod, LocalDateTime start, LocalDateTime end) {
         return repository.existsByMealPeriodAndCreatedAtBetween(mealPeriod, start, end);
+    }
+
+    @Override
+    public void lockMealForDay(MealPeriod mealPeriod, LocalDateTime start) {
+        // Lock the meal even when there is no row yet.
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?), ?)", rs -> {
+            rs.next();
+            return null;
+        }, "glico:" + mealPeriod.name(), Math.toIntExact(start.toLocalDate().toEpochDay()));
+    }
+
+    @Override
+    public Optional<Glucose> findMealForUpdate(MealPeriod mealPeriod, LocalDateTime start, LocalDateTime end) {
+        return repository.findFirstByMealPeriodAndCreatedAtBetweenOrderByCreatedAtDesc(mealPeriod, start, end)
+                .map(mapper::toDomain);
     }
 
     @Override

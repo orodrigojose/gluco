@@ -5,7 +5,7 @@ import { env } from "../config/env";
 import type { Prompt } from "../types";
 
 export default class GeminiAi {
-  private prompt: Prompt;
+  private readonly prompt: Prompt;
   private core: GoogleGenAI;
 
   constructor() {
@@ -14,7 +14,9 @@ export default class GeminiAi {
   }
 
   public async interact(gluco: string) {
-    this.prompt.input += JSON.stringify(gluco);
-    return await this.core.interactions.create(this.prompt);
+    return this.core.interactions.create({
+      ...this.prompt,
+      input: this.prompt.input + gluco,
+    });
   }
 }

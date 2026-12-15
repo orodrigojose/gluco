@@ -37,7 +37,13 @@ export enum MealPeriod {
   DINNER = "DINNER",
 }
 
-export type Glico = {
+export type MealMeasurements = {
+  beforeMeal: number | null;
+  afterMeal: number | null;
+  insulinUnits: number | null;
+};
+
+export type Glico = MealMeasurements & {
   source: Source;
   value: number;
   message: string;
@@ -46,7 +52,7 @@ export type Glico = {
   mealPeriod: MealPeriod;
 };
 
-export type QueueBody = {
+export type QueueBody = MealMeasurements & {
   source: Source,
   value: number | null,
   message: string,
@@ -54,7 +60,7 @@ export type QueueBody = {
 
   analysis: {
     recommendation: string,
-    note: string,
+    note: string | null,
   }
 
   replyContext?: {

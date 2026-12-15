@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MealDetails } from '@/components/MealDetails';
 import { useGluco } from '@/context/GlucoContext';
 import {
   ALL_MEAL_PERIODS,
@@ -20,7 +21,9 @@ import {
   formatTime,
   formatTodayHeader,
   getGlucoseStatus,
+  latestGlucoseReading,
   getMascotSource,
+  mealGlucose,
   toDayKey,
 } from '@/utils/glucose';
 import {
@@ -54,20 +57,20 @@ export default function TodayScreen() {
     settings.targetMin,
     settings.targetMax
   );
-  const latest = todayRecords[0] ?? null;
-  const latestStatus = latest
-    ? getGlucoseStatus(latest.value, settings.targetMin, settings.targetMax)
+  const latestValue = latestGlucoseReading(todayRecords)?.value ?? null;
+  const latestStatus = latestValue != null
+    ? getGlucoseStatus(latestValue, settings.targetMin, settings.targetMax)
     : null;
 
   const mascotImg = getMascotSource(
-    latest?.value ?? null,
+    latestValue,
     settings.targetMin,
     settings.targetMax
   );
 
   const goalPct = Math.min(
     100,
-    Math.round((todayRecords.length / Math.max(1, settings.dailyGoal)) * 100)
+    Math.round((stats.count / Math.max(1, settings.dailyGoal)) * 100)
   );
 
   return (
@@ -98,12 +101,12 @@ export default function TodayScreen() {
             </View>
             <View style={styles.statPill}>
               <GlucoIcon name="drop" size={15} color={GLUCO_COLORS.cobalt} />
-              <Text style={styles.statNum}>{todayRecords.length}</Text>
+              <Text style={styles.statNum}>{stats.count}</Text>
             </View>
             <View style={styles.statPill}>
               <GlucoIcon name="pulse" size={15} color={GLUCO_COLORS.green} />
               <Text style={styles.statNum}>
-                {todayRecords.length > 0 ? `${stats.inRangePercent}%` : '--'}
+                {stats.count > 0 ? `${stats.inRangePercent}%` : '--'}
               </Text>
             </View>
           </View>
@@ -117,10 +120,10 @@ export default function TodayScreen() {
                 HOJE • {formatTodayHeader(today).toUpperCase()}
               </Text>
               <Text style={styles.heroTitle}>
-                {latest ? 'Resumo Glicêmico' : 'Pronto para começar'}
+                {latestValue != null ? 'Resumo Glicêmico' : 'Pronto para começar'}
               </Text>
               <Text style={styles.heroSub}>
-                {latest && latestStatus
+                {latestStatus
                   ? `${latestStatus.label} • Média ${stats.average} mg/dL`
                   : 'Registre sua primeira leitura do dia.'}
               </Text>
@@ -133,7 +136,7 @@ export default function TodayScreen() {
               />
               <View style={styles.lcdBox}>
                 <Text style={styles.lcdVal}>
-                  {latest ? latest.value : '---'}
+                  {latestValue ?? '---'}
                 </Text>
                 <Text style={styles.lcdUnit}>mg/dL</Text>
               </View>
@@ -157,7 +160,7 @@ export default function TodayScreen() {
               <Text style={styles.cardTitle}>Meta Diária de Registros</Text>
             </View>
             <Text style={styles.goalCount}>
-              {todayRecords.length}/{settings.dailyGoal} ({goalPct}%)
+              {stats.count}/{settings.dailyGoal} ({goalPct}%)
             </Text>
           </View>
           <View style={styles.progressTrack}>
@@ -212,16 +215,8 @@ export default function TodayScreen() {
         <View style={styles.mealsGrid}>
           {ALL_MEAL_PERIODS.map((mp) => {
             const meta = MEAL_META[mp];
-            const mRecs = todayRecords.filter((r) => r.mealPeriod === mp);
-            const done = mRecs.length > 0;
-            const avg = done
-              ? Math.round(
-                  mRecs.reduce((a, b) => a + b.value, 0) / mRecs.length
-                )
-              : null;
-            const status = avg
-              ? getGlucoseStatus(avg, settings.targetMin, settings.targetMax)
-              : null;
+            const meal = todayRecords.find((record) => record.mealPeriod === mp);
+            const done = meal != null;
             return (
               <Pressable
                 key={mp}
@@ -243,15 +238,8 @@ export default function TodayScreen() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.mealName}>{meta.short}</Text>
-                  <Text
-                    style={[
-                      styles.mealSub,
-                      status ? { color: status.color, fontWeight: '800' } : undefined,
-                    ]}
-                  >
-                    {avg ? `${avg} mg/dL` : 'Registrar'}
-                  </Text>
+                  <Text style={styles.mealName}>{meta.label}</Text>
+                  <MealDetails measurement={meal} showEmpty />
                 </View>
               </Pressable>
             );
@@ -271,16 +259,16 @@ export default function TodayScreen() {
           </View>
         ) : (
           todayRecords.map((item) => {
-            const status = getGlucoseStatus(
-              item.value,
-              settings.targetMin,
-              settings.targetMax
-            );
+            const { before, after } = mealGlucose(item);
+            const value = after ?? before ?? item.value;
+            const status = value != null
+              ? getGlucoseStatus(value, settings.targetMin, settings.targetMax)
+              : null;
             const meal = MEAL_META[item.mealPeriod] ?? MEAL_META.LUNCH;
             const src = SOURCE_META[item.source] ?? SOURCE_META.WEB;
             return (
               <View key={item.id} style={styles.readingCard}>
-                <View
+                {status && <View
                   style={[
                     styles.readingValBox,
                     {
@@ -290,12 +278,12 @@ export default function TodayScreen() {
                   ]}
                 >
                   <Text style={[styles.readingValNum, { color: status.color }]}>
-                    {item.value}
+                    {value}
                   </Text>
                   <Text style={[styles.readingUnit, { color: status.color }]}>
                     mg/dL
                   </Text>
-                </View>
+                </View>}
 
                 <View style={styles.readingBody}>
                   <View style={styles.readingHeader}>
@@ -312,8 +300,10 @@ export default function TodayScreen() {
                     </Text>
                   </View>
 
+                  <MealDetails measurement={item} />
+                  {item.value != null && <Text style={styles.readingNote}>Sem horário relativo à refeição · {item.value} mg/dL</Text>}
                   <View style={styles.tagsRow}>
-                    <View
+                    {status && <View
                       style={[
                         styles.tagPill,
                         { backgroundColor: status.bgColor },
@@ -322,7 +312,7 @@ export default function TodayScreen() {
                       <Text style={[styles.tagText, { color: status.color }]}>
                         {status.label}
                       </Text>
-                    </View>
+                    </View>}
                     <View
                       style={[styles.tagPill, { backgroundColor: src.bg }]}
                     >

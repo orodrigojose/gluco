@@ -6,6 +6,7 @@ import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseDTO;
 import dev.rodrigojse.api.domain.exception.GlucoseNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -14,32 +15,26 @@ import java.util.UUID;
 public class UpdateGlucoseUseCase {
     private final GlucoseRepository repository;
 
+    @Transactional
     public GlucoseDTO execute(UUID id, GlucoseDTO dto) {
-        Glucose existing = repository.findById(id)
+        Glucose existing = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new GlucoseNotFoundException("Glucose not found"));
 
         Glucose glucose = repository.save(new Glucose(
                 existing.id(),
-                dto.getValue(),
+                dto.getValue() != null ? dto.getValue() : existing.value(),
                 existing.source(),
                 existing.message(),
                 existing.note(),
                 existing.recommendation(),
                 dto.getMealPeriod(),
                 existing.createdAt(),
-                existing.updatedAt()
+                existing.updatedAt(),
+                dto.getBeforeMeal() != null ? dto.getBeforeMeal() : existing.beforeMeal(),
+                dto.getAfterMeal() != null ? dto.getAfterMeal() : existing.afterMeal(),
+                dto.getInsulinUnits() != null ? dto.getInsulinUnits() : existing.insulinUnits()
         ));
 
-        return new GlucoseDTO(
-                glucose.id(),
-                glucose.value(),
-                glucose.source(),
-                glucose.message(),
-                glucose.note(),
-                glucose.recommendation(),
-                glucose.mealPeriod(),
-                glucose.createdAt(),
-                glucose.updatedAt()
-        );
+        return GlucoseDTO.from(glucose);
     }
 }

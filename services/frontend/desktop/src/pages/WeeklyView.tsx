@@ -4,6 +4,7 @@ import {
   addDays,
   computePeriodStats,
   formatFullDate,
+  glucoseMeasurements,
   startOfWeek,
   toDayKey,
 } from '../utils/glucose';
@@ -43,7 +44,8 @@ export function WeeklyView({ records, settings }: WeeklyViewProps) {
     settings.targetMin,
     settings.targetMax
   );
-  const activeDays = days.filter((day) => day.records.length > 0).length;
+  const dailyReadings = days.map((day) => glucoseMeasurements(day.records).length);
+  const activeDays = dailyReadings.filter((count) => count > 0).length;
 
   return (
     <div className="page-stack">
@@ -82,10 +84,10 @@ export function WeeklyView({ records, settings }: WeeklyViewProps) {
               Semana atual
             </button>
           </div>
-          <p className="week-summary"><strong>{activeDays} de 7 dias</strong> com registro</p>
+          <p className="week-summary"><strong>{activeDays} de 7 dias</strong> com leituras</p>
           <div className="calendar-grid">
-            {days.map((day) => {
-              const count = day.records.length;
+            {days.map((day, index) => {
+              const count = dailyReadings[index];
               const intensity = Math.min(count, 4);
               const selected = day.key === selectedDayKey;
               return (

@@ -5,6 +5,9 @@ import dev.rodrigojse.api.application.glucose.port.output.GlucoseRepository;
 import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.rodrigojse.api.domain.exception.MealMeasurementConflictException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,20 +18,21 @@ import java.time.LocalTime;
 public class CreateGlucoseUseCase {
     private final GlucoseRepository repository;
 
+    @Transactional
     public GlucoseDTO execute(GlucoseDTO dto) throws Exception {
         LocalDate today = LocalDate.now();
         LocalDateTime startOfDay = today.atStartOfDay();
         LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
 
-        boolean alreadyExists = repository.existsByMealPeriodAndCreatedAtBetween(
-                dto.getMealPeriod(),
-                startOfDay,
-                endOfDay
-        );
+        repository.lockMealForDay(dto.getMealPeriod(), startOfDay);
+        if (dto.hasMealDetails()) {
+            var existing = repository.findMealForUpdate(dto.getMealPeriod(), startOfDay, endOfDay);
+            if (existing.isPresent()) return GlucoseDTO.from(addMealDetails(existing.get(), dto));
+        } else if (repository.existsByMealPeriodAndCreatedAtBetween(dto.getMealPeriod(), startOfDay, endOfDay)) {
+            throw new Exception("Glycemic data already exists for today");
+        }
 
-        if (alreadyExists) throw new Exception("Glycemic data already exists for today");
-
-        Glucose glucose = repository.save(new Glucose(
+        return GlucoseDTO.from(repository.save(new Glucose(
                 null,
                 dto.getValue(),
                 dto.getSource(),
@@ -37,19 +41,36 @@ public class CreateGlucoseUseCase {
                 dto.getRecommendation(),
                 dto.getMealPeriod(),
                 null,
-                null
-        ));
+                null,
+                dto.getBeforeMeal(),
+                dto.getAfterMeal(),
+                dto.getInsulinUnits()
+        )));
+    }
 
-        return new GlucoseDTO(
-                glucose.id(),
-                glucose.value(),
-                glucose.source(),
-                glucose.message(),
-                glucose.note(),
-                glucose.recommendation(),
-                glucose.mealPeriod(),
-                glucose.createdAt(),
-                glucose.updatedAt()
+    private Glucose addMealDetails(Glucose existing, GlucoseDTO dto) {
+        var updated = new Glucose(
+                existing.id(),
+                fill(existing.value(), dto.getValue()),
+                existing.source(),
+                existing.message() != null ? existing.message() : dto.getMessage(),
+                existing.note() != null ? existing.note() : dto.getNote(),
+                existing.recommendation() != null ? existing.recommendation() : dto.getRecommendation(),
+                existing.mealPeriod(),
+                existing.createdAt(),
+                existing.updatedAt(),
+                fill(existing.beforeMeal(), dto.getBeforeMeal()),
+                fill(existing.afterMeal(), dto.getAfterMeal()),
+                fill(existing.insulinUnits(), dto.getInsulinUnits())
         );
+        return updated.equals(existing) ? existing : repository.save(updated);
+    }
+
+    private static <T extends Number & Comparable<T>> T fill(T existing, T incoming) {
+        if (existing == null) return incoming;
+        if (incoming != null && existing.compareTo(incoming) != 0) {
+            throw new MealMeasurementConflictException();
+        }
+        return existing;
     }
 }

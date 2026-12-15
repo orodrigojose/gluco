@@ -22,6 +22,7 @@ import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseDTO;
 import dev.rodrigojse.api.interfaces.http.glucose.dto.GlucoseResponseDTO;
 import dev.rodrigojse.api.interfaces.http.common.ApiResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 
 @RestController
 @RequestMapping("/v1/glico/")
@@ -51,13 +52,15 @@ public class GlucoseController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> create(@RequestBody @Valid GlucoseDTO dto) throws Exception {
+    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> create(
+            @RequestBody @Validated({Default.class, GlucoseDTO.Create.class}) GlucoseDTO dto
+    ) throws Exception {
         var response = GlucoseResponseDTO.from(createGlucoseUseCase.execute(dto));
         return ResponseEntity.ok(ApiResponse.success(response, "Glucose record created successfully"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> update(@PathVariable UUID id, @RequestBody GlucoseDTO dto) {
+    public ResponseEntity<ApiResponse<GlucoseResponseDTO>> update(@PathVariable UUID id, @RequestBody @Valid GlucoseDTO dto) {
         var response = GlucoseResponseDTO.from(updateGlucoseUseCase.execute(id, dto));
         return ResponseEntity.ok(ApiResponse.success(response, "Glucose record updated successfully"));
     }

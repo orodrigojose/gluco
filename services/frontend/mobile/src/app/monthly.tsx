@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MealDetails } from '@/components/MealDetails';
 import { useGluco } from '@/context/GlucoContext';
 import type { GlucoseRecord, HeatmapMode } from '@/types/gluco';
 import {
@@ -11,6 +12,8 @@ import {
   formatMonthYear,
   formatTime,
   getGlucoseStatus,
+  glucoseMeasurements,
+  mealGlucose,
   toDayKey,
 } from '@/utils/glucose';
 import {
@@ -56,7 +59,7 @@ export default function MonthlyScreen() {
       key: string;
       dayNumber: number;
       isToday: boolean;
-      records: GlucoseRecord[];
+      count: number;
       average: number | null;
       inRangePercent: number | null;
     } | null> = [];
@@ -76,26 +79,26 @@ export default function MonthlyScreen() {
         key,
         dayNumber: d,
         isToday: key === todayKey,
-        records: dayRecs,
-        average: dayRecs.length > 0 ? stats.average : null,
-        inRangePercent: dayRecs.length > 0 ? stats.inRangePercent : null,
+        count: stats.count,
+        average: stats.count > 0 ? stats.average : null,
+        inRangePercent: stats.count > 0 ? stats.inRangePercent : null,
       });
     }
     return cells;
   }, [currentMonth, recordsByDay, settings.targetMin, settings.targetMax]);
 
-  const monthRecords = useMemo(() => {
+  const monthReadings = useMemo(() => {
     const y = currentMonth.getFullYear();
     const m = currentMonth.getMonth();
-    return records.filter((r) => {
+    return glucoseMeasurements(records.filter((r) => {
       const d = new Date(r.createdAt);
       return d.getFullYear() === y && d.getMonth() === m;
-    });
+    }));
   }, [records, currentMonth]);
 
   const activeDays = useMemo(
-    () => new Set(monthRecords.map((r) => toDayKey(r.createdAt))).size,
-    [monthRecords]
+    () => new Set(monthReadings.map((r) => toDayKey(r.createdAt))).size,
+    [monthReadings]
   );
 
   const selectedRecords = (recordsByDay.get(selectedDayKey) ?? []).sort(
@@ -166,7 +169,7 @@ export default function MonthlyScreen() {
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Leituras</Text>
             <Text style={[styles.kpiVal, { color: GLUCO_COLORS.text }]}>
-              {monthRecords.length}
+              {monthReadings.length}
             </Text>
           </View>
         </View>
@@ -224,7 +227,7 @@ export default function MonthlyScreen() {
                 return <View key={`empty-${idx}`} style={styles.dayCellEmpty} />;
               }
               const colors = getCellColors(
-                cell.records.length,
+                cell.count,
                 cell.inRangePercent
               );
               const selected = cell.key === selectedDayKey;
@@ -244,10 +247,10 @@ export default function MonthlyScreen() {
                   <Text style={[styles.dayNum, { color: colors.text }]}>
                     {cell.dayNumber}
                   </Text>
-                  {cell.records.length > 0 && (
+                  {cell.count > 0 && (
                     <Text style={[styles.dayMeta, { color: colors.text }]}>
                       {mode === 'frequency'
-                        ? `${cell.records.length}x`
+                        ? `${cell.count}x`
                         : `${cell.average}`}
                     </Text>
                   )}
@@ -268,25 +271,25 @@ export default function MonthlyScreen() {
             </Text>
           ) : (
             selectedRecords.map((item) => {
-              const st = getGlucoseStatus(
-                item.value,
-                settings.targetMin,
-                settings.targetMax
-              );
+              const { before, after } = mealGlucose(item);
+              const value = after ?? before ?? item.value;
+              const st = value != null
+                ? getGlucoseStatus(value, settings.targetMin, settings.targetMax)
+                : null;
               const meal = MEAL_META[item.mealPeriod] ?? MEAL_META.LUNCH;
               const src = SOURCE_META[item.source] ?? SOURCE_META.WEB;
               return (
                 <View key={item.id} style={styles.detailRow}>
-                  <View
+                  {st && <View
                     style={[
                       styles.detailVal,
                       { backgroundColor: st.bgColor, borderColor: st.borderColor },
                     ]}
                   >
                     <Text style={[styles.detailValText, { color: st.color }]}>
-                      {item.value}
+                      {value}
                     </Text>
-                  </View>
+                  </View>}
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={styles.iconRow}>
                       <GlucoIcon
@@ -298,6 +301,8 @@ export default function MonthlyScreen() {
                         {meal.label} • {formatTime(item.createdAt)}
                       </Text>
                     </View>
+                    <MealDetails measurement={item} />
+                    {item.value != null && <Text style={styles.detailSrc}>Sem horário relativo à refeição · {item.value} mg/dL</Text>}
                     <View style={styles.iconRow}>
                       <GlucoIcon
                         name={sourceIconName(item.source)}

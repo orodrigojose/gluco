@@ -8,6 +8,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -23,8 +24,13 @@ public class GlucoseEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false)
     private Integer value;
+
+    private Integer beforeMeal;
+    private Integer afterMeal;
+
+    @Column(precision = 12, scale = 3)
+    private BigDecimal insulinUnits;
 
     @Enumerated(EnumType.STRING)
     private Source source;

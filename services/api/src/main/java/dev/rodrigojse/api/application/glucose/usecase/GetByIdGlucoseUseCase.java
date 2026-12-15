@@ -18,16 +18,6 @@ public class GetByIdGlucoseUseCase {
         Glucose glucose = repository.findById(id)
                 .orElseThrow(() -> new GlucoseNotFoundException("Glucose not found"));
 
-        return new GlucoseDTO(
-                glucose.id(),
-                glucose.value(),
-                glucose.source(),
-                glucose.message(),
-                glucose.note(),
-                glucose.recommendation(),
-                glucose.mealPeriod(),
-                glucose.createdAt(),
-                glucose.updatedAt()
-        );
+        return GlucoseDTO.from(glucose);
     }
 }

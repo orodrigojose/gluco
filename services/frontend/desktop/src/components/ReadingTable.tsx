@@ -1,5 +1,5 @@
 import type { AppSettings, GlucoseRecord } from '../types/gluco';
-import { MEAL_META, SOURCE_META, formatTime, getGlucoseStatus } from '../utils/glucose';
+import { MEAL_META, SOURCE_META, formatInsulinUnits, formatTime, getGlucoseStatus, mealGlucose } from '../utils/glucose';
 import { PlatformIcon, TrashIcon } from './Icons';
 
 interface ReadingTableProps {
@@ -15,7 +15,7 @@ export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTa
       <thead>
         <tr>
           <th scope="col">Hora</th>
-          <th scope="col">Glicemia</th>
+          <th scope="col">Registro</th>
           <th scope="col">Origem</th>
           {onDelete && <th scope="col"><span className="visually-hidden">Ações</span></th>}
         </tr>
@@ -24,7 +24,9 @@ export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTa
         {records.map((record) => {
           const time = formatTime(record.createdAt);
           const source = record.source ? SOURCE_META[record.source] : null;
-          const context = range ? getGlucoseStatus(record.value, range.targetMin, range.targetMax) : null;
+          const { before, after } = mealGlucose(record);
+          const value = after ?? before ?? record.value;
+          const context = range && value != null ? getGlucoseStatus(value, range.targetMin, range.targetMax) : null;
           const meal = record.mealPeriod ? MEAL_META[record.mealPeriod] : null;
           const note = record.note || record.message;
 
@@ -32,9 +34,12 @@ export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTa
             <tr key={record.id}>
               <td><time dateTime={record.createdAt}>{time}</time></td>
               <td>
-                <strong>{record.value}</strong> <small>mg/dL</small>
+                {meal && <strong>{meal.label}</strong>}
+                {record.value != null && <p className="reading-table-note">Glicemia sem horário relativo à refeição · {record.value} mg/dL</p>}
+                {before != null && <p className="reading-table-note">Antes · {before} mg/dL</p>}
+                {after != null && <p className="reading-table-note">Depois · {after} mg/dL</p>}
+                {record.insulinUnits != null && <p className="reading-table-note">Insulina · {formatInsulinUnits(record.insulinUnits)}</p>}
                 {context && <p className="reading-table-note" style={{ color: context.color }}>{context.label}</p>}
-                {meal && <p className="reading-table-note">{meal.label}</p>}
                 {note && <p className="reading-table-note">{note}</p>}
                 {record.recommendation && <p className="reading-table-note">{record.recommendation}</p>}
               </td>
@@ -49,7 +54,7 @@ export function ReadingTable({ records, labelledBy, range, onDelete }: ReadingTa
                   <button
                     type="button"
                     className="reading-delete-btn"
-                    aria-label={`Excluir leitura de ${record.value} mg/dL às ${time}`}
+                    aria-label={`Excluir registro de ${meal?.label ?? 'glicemia'} às ${time}`}
                     title="Excluir leitura"
                     onClick={() => onDelete(record.id)}
                   >
