@@ -1,0 +1,32 @@
+# Glucolog Web
+
+Painel em português para consultar as medições do Gluco.
+
+- **Hoje** mostra as leituras do dia, o horário e o canal de origem (WhatsApp, Telegram ou Web).
+- **Histórico** mostra os registros de segunda a domingo. Escolha uma data para abrir sua semana e clique em um dia para ver as leituras.
+- **Métricas** mostra a média, as máximas e as leituras acima da meta nos períodos de hoje, últimos 7 dias e últimos 30 dias. A API fornece medições de glicose em mg/dL.
+
+## Desenvolvimento local
+
+Com o PostgreSQL e a API Gluco rodando, execute a partir da raiz do repositório:
+
+```sh
+cd services/frontend/desktop
+bun install --frozen-lockfile
+bun run dev
+```
+
+Abra <http://localhost:5173>. O frontend consulta `/api/v1/glico/` e o Vite encaminha o pedido para `http://localhost:8080/v1/glico/`.
+
+Para usar um backend em outro endereço, configure `GLUCO_API_TARGET` no arquivo `.env.local` deste diretório e mantenha `/api` como URL no Perfil.
+
+```dotenv
+GLUCO_API_TARGET=http://localhost:8081
+```
+
+Em um servidor de produção, encaminhe `/api/*` para o backend, removendo o prefixo `/api`.
+
+```sh
+bun run lint
+bun run build
+```
