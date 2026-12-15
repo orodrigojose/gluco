@@ -1,3 +1,4 @@
+import { toDayKey } from '@/utils/glucose';
 import { Platform } from 'react-native';
 import type {
   ApiResponse,
@@ -239,23 +240,33 @@ export const glucoApi = {
   ): Promise<GlucoseRecord> {
     if (settings.demoMode) {
       const nowIso = new Date().toISOString();
+      const records = getDemoRecords();
+      const existing = records.find((record) =>
+        record.mealPeriod === payload.mealPeriod && toDayKey(record.createdAt) === toDayKey(nowIso)
+      );
+      const { beforeMeal, afterMeal, insulinUnits } = payload;
+      if (
+        (existing?.beforeMeal != null && beforeMeal != null && existing.beforeMeal !== beforeMeal) ||
+        (existing?.afterMeal != null && afterMeal != null && existing.afterMeal !== afterMeal) ||
+        (existing?.insulinUnits != null && insulinUnits != null && existing.insulinUnits !== insulinUnits)
+      ) {
+        throw new Error('Já existe um valor diferente em um dos campos desta refeição.');
+      }
       const created: GlucoseRecord = {
-        id: `demo-${Date.now()}`,
-        value: payload.value,
-        source: payload.source,
+        id: existing?.id ?? `demo-${Date.now()}`,
+        value: existing?.value ?? null,
+        source: existing?.source ?? payload.source,
         mealPeriod: payload.mealPeriod,
-        note: payload.note || null,
-        message: `${payload.value} mg/dL`,
-        recommendation:
-          payload.value > settings.targetMax
-            ? 'Acima da meta. Hidrate-se e acompanhe.'
-            : payload.value < settings.targetMin
-              ? 'Abaixo da meta! Consuma carboidrato rápido.'
-              : 'Dentro da faixa alvo!',
-        createdAt: nowIso,
+        note: existing?.note ?? payload.note,
+        message: existing?.message,
+        recommendation: existing?.recommendation,
+        beforeMeal: beforeMeal ?? existing?.beforeMeal,
+        afterMeal: afterMeal ?? existing?.afterMeal,
+        insulinUnits: insulinUnits ?? existing?.insulinUnits,
+        createdAt: existing?.createdAt ?? nowIso,
         updatedAt: nowIso,
       };
-      memoryDemoRecords = [created, ...getDemoRecords()];
+      memoryDemoRecords = [created, ...records.filter((record) => record.id !== created.id)];
       return created;
     }
 

@@ -1,8 +1,11 @@
 import type {
   GlucoseLevel,
+  GlucoseMeasurement,
   GlucoseRecord,
   GlucoseStatusInfo,
   MealPeriod,
+  MealReading,
+  MealReadingPeriod,
   Source,
 } from '../types/gluco';
 
@@ -211,12 +214,84 @@ export interface PeriodStats {
   a1c: string;
 }
 
+function readingsFromFields({ mealPeriod, value, beforeMeal, afterMeal }: GlucoseRecord): MealReading[] {
+  const readings: MealReading[] = [];
+  if (value != null) readings.push({ mealPeriod: mealPeriod ?? null, value });
+  if (mealPeriod && beforeMeal != null) {
+    readings.push({ mealPeriod: `${mealPeriod}_BEFORE`, value: beforeMeal });
+  }
+  if (mealPeriod && afterMeal != null) {
+    readings.push({ mealPeriod: `${mealPeriod}_AFTER`, value: afterMeal });
+  }
+  return readings;
+}
+
+export function glucoseMeasurements(records: GlucoseRecord[]): GlucoseMeasurement[] {
+  return records.flatMap((record) =>
+    (record.readings ?? readingsFromFields(record)).map((reading) => ({
+      ...reading,
+      id: `${record.id}-${reading.mealPeriod ?? 'unspecified'}`,
+      source: record.source,
+      meal: record.mealPeriod ?? null,
+      createdAt: record.createdAt,
+    }))
+  );
+}
+
+export function readingPhase(period: MealReadingPeriod | null) {
+  if (period?.endsWith('_BEFORE')) return 'Antes';
+  if (period?.endsWith('_AFTER')) return 'Depois';
+  return null;
+}
+
+export function averageGlucoseForMeal(
+  measurements: GlucoseMeasurement[],
+  period: MealReadingPeriod
+): number | null {
+  const readings = measurements.filter((measurement) => measurement.mealPeriod === period);
+  return readings.length
+    ? Math.round(readings.reduce((sum, reading) => sum + reading.value, 0) / readings.length)
+    : null;
+}
+
+export function mealGlucose(record?: GlucoseRecord) {
+  if (!record?.readings) {
+    return { before: record?.beforeMeal, after: record?.afterMeal };
+  }
+
+  return {
+    before: record.readings.find((reading) => reading.mealPeriod === `${record.mealPeriod}_BEFORE`)?.value,
+    after: record.readings.find((reading) => reading.mealPeriod === `${record.mealPeriod}_AFTER`)?.value,
+  };
+}
+
+export function latestGlucoseReading(records: GlucoseRecord[]) {
+  for (const record of records) {
+    const { before, after } = mealGlucose(record);
+    const value = after ?? before ?? record.value;
+    if (value != null) return { value, createdAt: record.createdAt };
+  }
+  return null;
+}
+
+export function formatInsulinUnits(units: number) {
+  return `${units.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} U`;
+}
+
 export function computePeriodStats(
   records: GlucoseRecord[],
   targetMin = 70,
   targetMax = 180
 ): PeriodStats {
-  if (records.length === 0) {
+  return summarizeGlucoseMeasurements(glucoseMeasurements(records), targetMin, targetMax);
+}
+
+export function summarizeGlucoseMeasurements(
+  measurements: GlucoseMeasurement[],
+  targetMin = 70,
+  targetMax = 180
+): PeriodStats {
+  if (measurements.length === 0) {
     return {
       count: 0,
       average: 0,
@@ -238,7 +313,7 @@ export function computePeriodStats(
   let elevatedCount = 0;
   let highCount = 0;
 
-  for (const r of records) {
+  for (const r of measurements) {
     sum += r.value;
     if (r.value < min) min = r.value;
     if (r.value > max) max = r.value;
@@ -249,13 +324,13 @@ export function computePeriodStats(
     else highCount++;
   }
 
-  const average = Math.round(sum / records.length);
+  const average = Math.round(sum / measurements.length);
   return {
-    count: records.length,
+    count: measurements.length,
     average,
     min,
     max,
-    inRangePercent: Math.round((normalCount / records.length) * 100),
+    inRangePercent: Math.round((normalCount / measurements.length) * 100),
     hypoCount,
     normalCount,
     elevatedCount,

@@ -14,6 +14,9 @@ export const AnalysisCompleted = z.object({
     (value) => (typeof value === "string" ? value.trim().toUpperCase() : value),
     z.enum(["BREAKFAST", "LUNCH", "SNACK", "DINNER"]).nullable(),
   ),
+  beforeMeal: z.number().int().min(20).max(600).nullable().optional(),
+  afterMeal: z.number().int().min(20).max(600).nullable().optional(),
+  insulinUnits: z.number().nonnegative().nullable().optional(),
   analysis: z.object({
     recommendation: z.string(),
     note: z.string().nullable(),

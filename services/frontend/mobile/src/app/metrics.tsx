@@ -7,10 +7,13 @@ import {
   ALL_MEAL_PERIODS,
   GLUCO_COLORS,
   MEAL_META,
+  averageGlucoseForMeal,
   computeDiabetesTrend,
-  computePeriodStats,
+  summarizeGlucoseMeasurements,
+  glucoseMeasurements,
   formatShortWeekday,
   formatTime,
+  readingPhase,
   toDayKey,
 } from '@/utils/glucose';
 import { GlucoIcon, mealPeriodIconName } from '@/components/GlucoIcon';
@@ -18,6 +21,7 @@ import { GlucoIcon, mealPeriodIconName } from '@/components/GlucoIcon';
 interface BarPoint {
   label: string;
   value: number | null;
+  phase?: string | null;
 }
 
 export default function MetricsScreen() {
@@ -26,6 +30,7 @@ export default function MetricsScreen() {
 
   const { currentRecords, previousRecords, barPoints, periodLabel, prevLabel } =
     useMemo(() => {
+      const measurements = glucoseMeasurements(records);
       const now = new Date();
       const todayStart = new Date(
         now.getFullYear(),
@@ -36,18 +41,19 @@ export default function MetricsScreen() {
       if (period === 'daily') {
         const yStart = new Date(todayStart);
         yStart.setDate(todayStart.getDate() - 1);
-        const curr = records
+        const curr = measurements
           .filter((r) => toDayKey(r.createdAt) === toDayKey(todayStart))
           .sort(
             (a, b) =>
               new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
           );
-        const prev = records.filter(
+        const prev = measurements.filter(
           (r) => toDayKey(r.createdAt) === toDayKey(yStart)
         );
         const pts: BarPoint[] = curr.map((r) => ({
           label: formatTime(r.createdAt),
           value: r.value,
+          phase: readingPhase(r.mealPeriod),
         }));
         return {
           currentRecords: curr,
@@ -64,10 +70,10 @@ export default function MetricsScreen() {
         const prevStart = new Date(currStart);
         prevStart.setDate(currStart.getDate() - 7);
 
-        const curr = records.filter(
+        const curr = measurements.filter(
           (r) => new Date(r.createdAt).getTime() >= currStart.getTime()
         );
-        const prev = records.filter((r) => {
+        const prev = measurements.filter((r) => {
           const t = new Date(r.createdAt).getTime();
           return t >= prevStart.getTime() && t < currStart.getTime();
         });
@@ -100,10 +106,10 @@ export default function MetricsScreen() {
       const prevStart = new Date(currStart);
       prevStart.setDate(currStart.getDate() - 28);
 
-      const curr = records.filter(
+      const curr = measurements.filter(
         (r) => new Date(r.createdAt).getTime() >= currStart.getTime()
       );
-      const prev = records.filter((r) => {
+      const prev = measurements.filter((r) => {
         const t = new Date(r.createdAt).getTime();
         return t >= prevStart.getTime() && t < currStart.getTime();
       });
@@ -133,14 +139,16 @@ export default function MetricsScreen() {
       };
     }, [records, period]);
 
+  const hasReadingsWithoutPhase = currentRecords.some((record) => record.meal && !readingPhase(record.mealPeriod));
+  const hasChartPhases = barPoints.some((point) => point.phase != null);
   const currentStats = useMemo(
     () =>
-      computePeriodStats(currentRecords, settings.targetMin, settings.targetMax),
+      summarizeGlucoseMeasurements(currentRecords, settings.targetMin, settings.targetMax),
     [currentRecords, settings.targetMin, settings.targetMax]
   );
   const previousStats = useMemo(
     () =>
-      computePeriodStats(
+      summarizeGlucoseMeasurements(
         previousRecords,
         settings.targetMin,
         settings.targetMax
@@ -313,6 +321,7 @@ export default function MetricsScreen() {
                       />
                     </View>
                     <Text style={styles.barLabel}>{pt.label}</Text>
+                    {hasChartPhases && <Text style={[styles.barLabel, styles.barPhase]} numberOfLines={1}>{pt.phase}</Text>}
                   </View>
                 );
               })}
@@ -383,48 +392,25 @@ export default function MetricsScreen() {
           )}
         </View>
 
-        {/* Meal Averages */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Média por Refeição</Text>
-          {ALL_MEAL_PERIODS.map((mp) => {
-            const meta = MEAL_META[mp];
-            const mRecs = currentRecords.filter((r) => r.mealPeriod === mp);
-            const avg =
-              mRecs.length > 0
-                ? Math.round(
-                    mRecs.reduce((a, b) => a + b.value, 0) / mRecs.length
-                  )
-                : 0;
-            const wPct =
-              avg > 0 ? Math.min(100, Math.round((avg / 280) * 100)) : 0;
-            return (
-              <View key={mp} style={styles.mealRow}>
-                <View style={styles.mealLabelRow}>
-                  <GlucoIcon
-                    name={mealPeriodIconName(mp)}
-                    size={14}
-                    color={GLUCO_COLORS.cobalt}
-                  />
-                  <Text style={styles.mealLabel}>{meta.short}</Text>
-                </View>
-                <View style={styles.mealTrack}>
-                  <View
-                    style={[
-                      styles.mealFill,
-                      {
-                        width: `${wPct}%`,
-                        backgroundColor:
-                          avg > settings.targetMax
-                            ? GLUCO_COLORS.amber
-                            : GLUCO_COLORS.cobalt,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.mealVal}>{avg > 0 ? avg : '--'}</Text>
+          <Text style={styles.cardTitle}>Média por refeição (mg/dL)</Text>
+          <View style={styles.mealRow}>
+            <Text style={[styles.mealLabel, { flex: 1.7 }]}>Refeição</Text>
+            <Text style={styles.mealValue}>Antes</Text>
+            <Text style={styles.mealValue}>Depois</Text>
+            {hasReadingsWithoutPhase && <Text style={styles.mealValue}>Avulsa</Text>}
+          </View>
+          {ALL_MEAL_PERIODS.map((meal) => (
+            <View key={meal} style={styles.mealRow}>
+              <View style={styles.mealLabelRow}>
+                <GlucoIcon name={mealPeriodIconName(meal)} size={14} color={GLUCO_COLORS.cobalt} />
+                <Text style={styles.mealLabel}>{MEAL_META[meal].short}</Text>
               </View>
-            );
-          })}
+              <Text style={styles.mealValue}>{averageGlucoseForMeal(currentRecords, `${meal}_BEFORE`) ?? '—'}</Text>
+              <Text style={styles.mealValue}>{averageGlucoseForMeal(currentRecords, `${meal}_AFTER`) ?? '—'}</Text>
+              {hasReadingsWithoutPhase && <Text style={styles.mealValue}>{averageGlucoseForMeal(currentRecords, meal) ?? '—'}</Text>}
+            </View>
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -518,6 +504,7 @@ const styles = StyleSheet.create({
   },
   barFill: { width: '100%', borderRadius: 8 },
   barLabel: { fontSize: 10, fontWeight: '700', color: GLUCO_COLORS.textMuted },
+  barPhase: { height: 14 },
   tirBar: {
     height: 16,
     borderRadius: 999,
@@ -535,15 +522,7 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 999 },
   tirItem: { fontSize: 12, fontWeight: '700', color: '#334155' },
   mealRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mealLabelRow: { width: 82, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mealLabelRow: { flex: 1.7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   mealLabel: { fontSize: 12, fontWeight: '800', color: GLUCO_COLORS.text },
-  mealTrack: {
-    flex: 1,
-    height: 11,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  mealFill: { height: '100%', borderRadius: 999 },
-  mealVal: { width: 34, textAlign: 'right', fontSize: 13, fontWeight: '800' },
+  mealValue: { flex: 1, textAlign: 'right', fontSize: 12, fontWeight: '700', color: GLUCO_COLORS.text },
 });

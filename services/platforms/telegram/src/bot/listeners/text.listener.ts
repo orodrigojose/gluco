@@ -53,9 +53,9 @@ export function registerTextListener(bot: Telegraf) {
     await ctx.reply(
       "Não entendi esse formato. 💙\n\n" +
         "Tente enviar algo como:\n" +
-        "• *110*\n" +
-        "• *220 pós almoço*\n" +
-        "• *hipo*",
+        "• *110 mg/dL antes do almoço*\n" +
+        "• *145 mg/dL depois do almoço*\n" +
+        "• *Apliquei 2,5 unidades de insulina no almoço*",
       { parse_mode: "Markdown" },
     );
   });

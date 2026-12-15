@@ -15,7 +15,6 @@ import {
   GLUCO_COLORS,
   MEAL_META,
   SOURCE_META,
-  getGlucoseStatus,
 } from '@/utils/glucose';
 import { GlucoIcon, mealPeriodIconName, sourceIconName } from './GlucoIcon';
 
@@ -23,8 +22,6 @@ interface AddReadingModalProps {
   visible: boolean;
   onClose: () => void;
   onSubmit: (payload: CreateGlucosePayload) => Promise<void>;
-  targetMin: number;
-  targetMax: number;
   initialMealPeriod?: MealPeriod;
 }
 
@@ -32,11 +29,11 @@ export function AddReadingModal({
   visible,
   onClose,
   onSubmit,
-  targetMin,
-  targetMax,
   initialMealPeriod = 'LUNCH',
 }: AddReadingModalProps) {
-  const [valueStr, setValueStr] = useState('120');
+  const [before, setBefore] = useState('');
+  const [after, setAfter] = useState('');
+  const [insulin, setInsulin] = useState('');
   const [mealPeriod, setMealPeriod] = useState<MealPeriod>(initialMealPeriod);
   const [source, setSource] = useState<Source>('WEB');
   const [note, setNote] = useState('');
@@ -47,27 +44,41 @@ export function AddReadingModal({
     setMealPeriod(initialMealPeriod);
   }, [initialMealPeriod, visible]);
 
-  const numericValue = Number(valueStr);
-  const isValid =
-    !Number.isNaN(numericValue) && numericValue >= 20 && numericValue <= 600;
-  const status = isValid
-    ? getGlucoseStatus(numericValue, targetMin, targetMax)
-    : null;
-
   const handleSave = async () => {
-    if (!isValid) {
-      setError('Informe um valor entre 20 e 600 mg/dL.');
+    if (submitting) return;
+    const beforeMeal = before.trim() ? Number(before) : null;
+    const afterMeal = after.trim() ? Number(after) : null;
+    const normalizedInsulin = insulin.trim().replace(',', '.');
+    const insulinUnits = normalizedInsulin ? Number(normalizedInsulin) : null;
+
+    if (beforeMeal === null && afterMeal === null && insulinUnits === null) {
+      setError('Preencha pelo menos um dos três campos.');
+      return;
+    }
+    if ([beforeMeal, afterMeal].some((value) =>
+      value !== null && (!Number.isInteger(value) || value < 20 || value > 600)
+    )) {
+      setError('Informe a glicemia em números inteiros entre 20 e 600 mg/dL.');
+      return;
+    }
+    if (insulinUnits !== null && !/^\d{1,9}(\.\d{1,3})?$/.test(normalizedInsulin)) {
+      setError('Informe as unidades de insulina com até três casas decimais, por exemplo, 2,5.');
       return;
     }
     setError(null);
     setSubmitting(true);
     try {
       await onSubmit({
-        value: Math.round(numericValue),
+        beforeMeal,
+        afterMeal,
+        insulinUnits,
         mealPeriod,
         source,
         note: note.trim() || undefined,
       });
+      setBefore('');
+      setAfter('');
+      setInsulin('');
       setNote('');
       onClose();
     } catch (err) {
@@ -91,36 +102,7 @@ export function AddReadingModal({
             </Pressable>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.lcdCard}>
-              <Text style={styles.labelUpper}>Leitura do Glicosímetro</Text>
-              <View style={styles.valueRow}>
-                <TextInput
-                  style={styles.valueInput}
-                  keyboardType="numeric"
-                  value={valueStr}
-                  onChangeText={setValueStr}
-                  maxLength={3}
-                />
-                <Text style={styles.unit}>mg/dL</Text>
-              </View>
-              {status && (
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: status.bgColor,
-                      borderColor: status.borderColor,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.statusText, { color: status.color }]}>
-                    {status.label} (Meta {targetMin}–{targetMax})
-                  </Text>
-                </View>
-              )}
-            </View>
-
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={styles.fieldLabel}>Período da Refeição</Text>
             <View style={styles.chipRow}>
               {ALL_MEAL_PERIODS.map((mp) => {
@@ -149,6 +131,33 @@ export function AddReadingModal({
                 );
               })}
             </View>
+
+            <View style={styles.chipRow}>
+              {[
+                { label: 'Antes (mg/dL)', value: before, onChange: setBefore },
+                { label: 'Depois (mg/dL)', value: after, onChange: setAfter },
+              ].map((field) => (
+                <View key={field.label} style={styles.measurementField}>
+                  <Text style={styles.fieldLabel}>{field.label}</Text>
+                  <TextInput
+                    accessibilityLabel={field.label}
+                    style={styles.textInput}
+                    keyboardType="number-pad"
+                    value={field.value}
+                    onChangeText={field.onChange}
+                  />
+                </View>
+              ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>Insulina aplicada (U)</Text>
+            <TextInput
+              accessibilityLabel="Insulina aplicada em unidades"
+              style={styles.textInput}
+              keyboardType="decimal-pad"
+              value={insulin}
+              onChangeText={setInsulin}
+            />
 
             <Text style={styles.fieldLabel}>Plataforma</Text>
             <View style={styles.chipRow}>
@@ -195,9 +204,9 @@ export function AddReadingModal({
                 <Text style={styles.cancelText}>Cancelar</Text>
               </Pressable>
               <Pressable
-                style={[styles.saveBtn, (!isValid || submitting) && styles.disabled]}
+                style={[styles.saveBtn, submitting && styles.disabled]}
                 onPress={handleSave}
-                disabled={!isValid || submitting}
+                disabled={submitting}
               >
                 <Text style={styles.saveText}>
                   {submitting ? 'Salvando...' : 'Salvar'}
@@ -251,49 +260,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lcdCard: {
-    backgroundColor: GLUCO_COLORS.lcdBg,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: GLUCO_COLORS.lcdBorder,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  labelUpper: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: GLUCO_COLORS.lcdText,
-    textTransform: 'uppercase',
-  },
-  valueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-    marginVertical: 4,
-  },
-  valueInput: {
-    fontSize: 40,
-    fontWeight: '900',
-    color: GLUCO_COLORS.lcdText,
-    minWidth: 90,
-    textAlign: 'center',
-  },
-  unit: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: GLUCO_COLORS.lcdText,
-  },
-  statusPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
+  measurementField: { flex: 1 },
   fieldLabel: {
     fontSize: 13,
     fontWeight: '700',

@@ -11,6 +11,9 @@ public class GlucosePersistenceMapper {
         entity.setId(glucose.id());
         entity.setSource(glucose.source());
         entity.setValue(glucose.value());
+        entity.setBeforeMeal(glucose.beforeMeal());
+        entity.setAfterMeal(glucose.afterMeal());
+        entity.setInsulinUnits(glucose.insulinUnits());
         entity.setMessage(glucose.message());
         entity.setNote(glucose.note());
         entity.setRecommendation(glucose.recommendation());
@@ -31,7 +34,10 @@ public class GlucosePersistenceMapper {
                 entity.getRecommendation(),
                 entity.getMealPeriod(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getBeforeMeal(),
+                entity.getAfterMeal(),
+                entity.getInsulinUnits()
         );
     }
 }

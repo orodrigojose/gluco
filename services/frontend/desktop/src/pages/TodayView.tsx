@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import type { AppSettings, GlucoseRecord } from '../types/gluco';
 import {
+  ALL_MEAL_PERIODS,
+  MEAL_META,
   computePeriodStats,
   formatFullDate,
+  formatInsulinUnits,
   formatTime,
   getGlucoseStatus,
+  latestGlucoseReading,
+  mealGlucose,
   toDayKey,
 } from '../utils/glucose';
 import { RefreshIcon } from '../components/Icons';
@@ -27,7 +32,7 @@ export function TodayView({ records, settings, onDelete, onRefresh, loading }: T
     .filter((record) => toDayKey(record.createdAt) === todayKey)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const stats = computePeriodStats(todayRecords, settings.targetMin, settings.targetMax);
-  const latest = todayRecords[0];
+  const latest = latestGlucoseReading(todayRecords);
   const latestStatus = latest
     ? getGlucoseStatus(latest.value, settings.targetMin, settings.targetMax)
     : null;
@@ -72,10 +77,34 @@ export function TodayView({ records, settings, onDelete, onRefresh, loading }: T
           </span>
         </div>
         <div className="today-stat">
-          <span>Registros hoje</span>
+          <span>Leituras hoje</span>
           <p><strong>{stats.count}</strong></p>
           <span className="today-stat-detail">Meta diária de {settings.dailyGoal}</span>
         </div>
+      </section>
+
+      <section className="card-surface" aria-labelledby="today-meals-title">
+        <h2 id="today-meals-title">Refeições de hoje</h2>
+        <table className="reading-table meal-table" aria-labelledby="today-meals-title">
+          <thead><tr>
+            <th scope="col">Refeição</th>
+            <th scope="col">Antes</th>
+            <th scope="col">Depois</th>
+            <th scope="col">Insulina</th>
+          </tr></thead>
+          <tbody>
+            {ALL_MEAL_PERIODS.map((period) => {
+              const record = todayRecords.find((reading) => reading.mealPeriod === period);
+              const { before, after } = mealGlucose(record);
+              return <tr key={period}>
+                <th scope="row">{MEAL_META[period].label}</th>
+                <td>{before != null ? `${before} mg/dL` : '—'}</td>
+                <td>{after != null ? `${after} mg/dL` : '—'}</td>
+                <td>{record?.insulinUnits != null ? formatInsulinUnits(record.insulinUnits) : '—'}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
       </section>
 
       <section className="card-surface" aria-labelledby="today-log-title">

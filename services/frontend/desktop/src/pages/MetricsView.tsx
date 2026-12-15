@@ -3,13 +3,18 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import type { AppSettings, GlucoseRecord, MetricsPeriod } from '../types/gluco';
 import {
+  ALL_MEAL_PERIODS,
   ALL_SOURCES,
+  MEAL_META,
   SOURCE_META,
   addDays,
+  averageGlucoseForMeal,
   computeDiabetesTrend,
-  computePeriodStats,
+  summarizeGlucoseMeasurements,
+  glucoseMeasurements,
   formatFullDate,
   formatTime,
+  readingPhase,
   toDayKey,
 } from '../utils/glucose';
 import { PlatformIcon, TrendIcon } from '../components/Icons';
@@ -26,6 +31,7 @@ interface ChartPoint {
   label: string;
   value: number | null;
   count: number;
+  detail?: string;
 }
 
 export const MetricsView: React.FC<MetricsViewProps> = ({
@@ -49,6 +55,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
 
   const { currentRecords, previousRecords, chartPoints, periodLabel, prevLabel } =
     useMemo(() => {
+      const measurements = glucoseMeasurements(records);
       const now = new Date();
       const todayStart = new Date(
         now.getFullYear(),
@@ -65,18 +72,19 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
         const todayKey = toDayKey(todayStart);
         const yesterdayKey = toDayKey(yesterdayStart);
 
-        const curr = records
+        const curr = measurements
           .filter((r) => toDayKey(r.createdAt) === todayKey)
           .sort(
             (a, b) =>
               new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
           );
-        const prev = records.filter((r) => toDayKey(r.createdAt) === yesterdayKey);
+        const prev = measurements.filter((r) => toDayKey(r.createdAt) === yesterdayKey);
 
         const pts: ChartPoint[] = curr.map((r) => ({
           label: formatTime(r.createdAt),
           value: r.value,
           count: 1,
+          detail: r.meal ? [MEAL_META[r.meal].label, readingPhase(r.mealPeriod)].filter(Boolean).join(' · ') : undefined,
         }));
 
         return {
@@ -94,13 +102,13 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
         const prevStart = new Date(currStart);
         prevStart.setDate(currStart.getDate() - 7);
 
-        const curr = records.filter(
+        const curr = measurements.filter(
           (r) => {
           const date = new Date(r.createdAt);
           return date >= currStart && date < tomorrowStart;
         }
         );
-        const prev = records.filter((r) => {
+        const prev = measurements.filter((r) => {
           const t = new Date(r.createdAt).getTime();
           return t >= prevStart.getTime() && t < currStart.getTime();
         });
@@ -142,13 +150,13 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
       const prevStart = new Date(currStart);
       prevStart.setDate(currStart.getDate() - 30);
 
-      const curr = records.filter(
+      const curr = measurements.filter(
         (r) => {
           const date = new Date(r.createdAt);
           return date >= currStart && date < tomorrowStart;
         }
       );
-      const prev = records.filter((r) => {
+      const prev = measurements.filter((r) => {
         const t = new Date(r.createdAt).getTime();
         return t >= prevStart.getTime() && t < currStart.getTime();
       });
@@ -183,13 +191,13 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
 
   const currentStats = useMemo(
     () =>
-      computePeriodStats(currentRecords, settings.targetMin, settings.targetMax),
+      summarizeGlucoseMeasurements(currentRecords, settings.targetMin, settings.targetMax),
     [currentRecords, settings.targetMin, settings.targetMax]
   );
 
   const previousStats = useMemo(
     () =>
-      computePeriodStats(
+      summarizeGlucoseMeasurements(
         previousRecords,
         settings.targetMin,
         settings.targetMax
@@ -283,6 +291,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
   const aboveTarget = currentRecords
     .filter((record) => record.value > settings.targetMax)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const hasReadingsWithoutPhase = currentRecords.some((record) => record.meal && !readingPhase(record.mealPeriod));
 
   const trendColor =
     trend.tone === 'danger'
@@ -389,6 +398,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
             <div className="chart-hover-badge" role="status" aria-live="polite">
               {chartPoints[hoveredIdx].label}:{' '}
               <strong>{chartPoints[hoveredIdx].value} mg/dL</strong>
+              {chartPoints[hoveredIdx].detail && <span> · {chartPoints[hoveredIdx].detail}</span>}
             </div>
           )}
         </div>
@@ -481,7 +491,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
                     key={c.idx}
                     role="img"
                     tabIndex={0}
-                    aria-label={`${c.point.label}: ${c.point.value ?? 0} mg/dL, ${statusLabel}, ${c.point.count} ${c.point.count === 1 ? 'leitura' : 'leituras'}`}
+                    aria-label={`${c.point.label}${c.point.detail ? ` · ${c.point.detail}` : ''}: ${c.point.value ?? 0} mg/dL, ${statusLabel}, ${c.point.count} ${c.point.count === 1 ? 'leitura' : 'leituras'}`}
                     onMouseEnter={() => setHoveredIdx(c.idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     onFocus={() => setHoveredIdx(c.idx)}
@@ -535,6 +545,30 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
             </svg>
           )}
         </div>
+      </section>
+
+      <section className="card-surface" aria-labelledby="meal-averages-title">
+        <h2 id="meal-averages-title">Média por refeição (mg/dL)</h2>
+        <table className="reading-table meal-table" aria-labelledby="meal-averages-title">
+          <thead>
+            <tr>
+              <th scope="col">Refeição</th>
+              <th scope="col">Antes</th>
+              <th scope="col">Depois</th>
+              {hasReadingsWithoutPhase && <th scope="col">Avulsa</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {ALL_MEAL_PERIODS.map((meal) => (
+              <tr key={meal}>
+                <th scope="row">{MEAL_META[meal].label}</th>
+                <td>{averageGlucoseForMeal(currentRecords, `${meal}_BEFORE`) ?? '—'}</td>
+                <td>{averageGlucoseForMeal(currentRecords, `${meal}_AFTER`) ?? '—'}</td>
+                {hasReadingsWithoutPhase && <td>{averageGlucoseForMeal(currentRecords, meal) ?? '—'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       {/* Time In Range + Breakdown Grid */}
@@ -619,6 +653,9 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
                 <li key={record.id}>
                   <strong>{record.value} mg/dL</strong>
                   <span>{formatFullDate(record.createdAt)} às {formatTime(record.createdAt)}</span>
+                  {record.meal && <span>
+                    {MEAL_META[record.meal].label} · {readingPhase(record.mealPeriod) ?? 'Avulsa'}
+                  </span>}
                   <span>{record.source ? SOURCE_META[record.source].label : 'Origem não informada'}</span>
                 </li>
               ))}

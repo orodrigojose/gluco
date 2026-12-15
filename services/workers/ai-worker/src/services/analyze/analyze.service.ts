@@ -1,6 +1,7 @@
 import GeminiAi from "../../ai/gemini";
 import {
   InvalidMessageError,
+  type MealMeasurements,
   type MessagePublisher,
   type QueueBody,
 } from "../../types";
@@ -41,19 +42,22 @@ export default class AnalyzeService {
 
     if (outputText === undefined) throw new Error("Gemini response did not contain output text");
 
-    const aiAnalysis = parseJson<QueueBody["analysis"] & {
+    const aiAnalysis = parseJson<QueueBody["analysis"] & Partial<MealMeasurements> & {
       value: QueueBody["value"];
       mealPeriod: QueueBody["mealPeriod"];
     }>(outputText, "Gemini response");
 
     const data: QueueBody = {
       source: input.source,
-      value: aiAnalysis.value,
+      value: aiAnalysis.value ?? null,
       message: input.message,
-      mealPeriod: aiAnalysis.mealPeriod,
+      mealPeriod: aiAnalysis.mealPeriod ?? null,
+      beforeMeal: aiAnalysis.beforeMeal ?? null,
+      afterMeal: aiAnalysis.afterMeal ?? null,
+      insulinUnits: aiAnalysis.insulinUnits ?? null,
       analysis: {
         recommendation: aiAnalysis.recommendation,
-        note: aiAnalysis.note,
+        note: aiAnalysis.note ?? null,
       },
       replyContext: {
         messageId: input.replyContext?.messageId,
