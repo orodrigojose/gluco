@@ -11,7 +11,7 @@ interface AddReadingModalProps {
 
 export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const valueRef = useRef<HTMLInputElement>(null);
+  const mealRef = useRef<HTMLSelectElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,7 +20,7 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
     if (!dialog) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    valueRef.current?.focus();
+    mealRef.current?.focus();
     return () => {
       dialog.close();
       opener?.focus();
@@ -71,7 +71,7 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
       }}
     >
       <div className="gluco-modal-header">
-        <h2 id="gluco-modal-title">Nova leitura</h2>
+        <h2 id="gluco-modal-title">Registrar glicemia</h2>
         <button type="button" className="gluco-close-btn" aria-label="Fechar" onClick={onClose} disabled={submitting}>
           <CloseIcon size={17} />
         </button>
@@ -81,7 +81,7 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
         <div className="reading-form-row">
           <div className="field-group">
             <label htmlFor="glucose-meal">Refeição</label>
-            <select id="glucose-meal" name="mealPeriod" className="gluco-input" defaultValue="" required>
+            <select ref={mealRef} id="glucose-meal" name="mealPeriod" className="gluco-input" defaultValue="" required>
               <option value="" disabled>Selecione</option>
               {ALL_MEAL_PERIODS.map((meal) => <option key={meal} value={meal}>{MEAL_META[meal].label}</option>)}
             </select>
@@ -94,20 +94,24 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
           </div>
         </div>
 
-        <div className="reading-form-row">
-          <div className="field-group">
-            <label htmlFor="glucose-before">Antes (mg/dL)</label>
-            <input id="glucose-before" name="beforeMeal" type="number" inputMode="numeric" min={20} max={600} step={1} ref={valueRef} className="gluco-input" />
+        <fieldset className="reading-fields" aria-describedby="reading-fields-hint">
+          <legend>Medições da refeição</legend>
+          <p id="reading-fields-hint">Preencha pelo menos um dos campos.</p>
+          <div className="reading-form-row">
+            <div className="field-group">
+              <label htmlFor="glucose-before">Antes (mg/dL)</label>
+              <input id="glucose-before" name="beforeMeal" type="number" inputMode="numeric" min={20} max={600} step={1} className="gluco-input" />
+            </div>
+            <div className="field-group">
+              <label htmlFor="glucose-after">Depois (mg/dL)</label>
+              <input id="glucose-after" name="afterMeal" type="number" inputMode="numeric" min={20} max={600} step={1} className="gluco-input" />
+            </div>
           </div>
           <div className="field-group">
-            <label htmlFor="glucose-after">Depois (mg/dL)</label>
-            <input id="glucose-after" name="afterMeal" type="number" inputMode="numeric" min={20} max={600} step={1} className="gluco-input" />
+            <label htmlFor="glucose-insulin">Insulina aplicada (U)</label>
+            <input id="glucose-insulin" name="insulinUnits" type="text" inputMode="decimal" className="gluco-input" />
           </div>
-        </div>
-        <div className="field-group">
-          <label htmlFor="glucose-insulin">Insulina aplicada (U)</label>
-          <input id="glucose-insulin" name="insulinUnits" type="text" inputMode="decimal" className="gluco-input" />
-        </div>
+        </fieldset>
 
         <div className="field-group">
           <label htmlFor="glucose-note">Observação (opcional)</label>

@@ -1,0 +1,91 @@
+.today-page .page-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.today-add-button { display: inline-flex; align-items: center; gap: 7px; }
+
+.today-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(18px, 5vw, 52px);
+  padding-block: clamp(12px, 2.5vw, 24px);
+  border-block: 1px solid var(--border);
+}
+
+.today-reading { display: grid; gap: 5px; }
+.today-reading h2 { font-size: 15px; font-weight: 680; }
+.today-reading-number { display: flex; align-items: baseline; gap: 7px; }
+.today-reading-number strong {
+  font-family: var(--font-display);
+  font-size: clamp(35px, 5vw, 49px);
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+.today-reading-number span,
+.today-reading-meta,
+.today-overview dt,
+.today-overview dd { color: var(--text-muted); font-size: 13px; }
+.today-reading-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+
+.today-overview { margin: 0; }
+.today-overview > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 10px;
+  padding-block: 7px;
+}
+.today-overview > div + div { border-top: 1px solid var(--border); }
+.today-overview dd { margin: 0; text-align: end; }
+.today-overview strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.today-goal-progress { grid-column: 1 / -1; }
+.today-goal-progress progress { display: block; width: 100%; height: 7px; accent-color: var(--blue-500); }
+
+.today-suggestion {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 0 13px;
+  border-bottom: 1px solid var(--border);
+}
+.today-suggestion img { border-radius: 7px; flex-shrink: 0; }
+.today-suggestion-content { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.today-suggestion-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.today-suggestion h2 { font-size: 14px; font-weight: 750; }
+.today-suggestion time, .today-suggestion p { color: var(--text-muted); font-size: 13px; }
+.today-suggestion p { overflow-wrap: anywhere; white-space: pre-line; line-height: 1.45; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .view-panel > .page-stack.today-page { animation: none; }
+
+  .today-page [data-revealed] {
+    animation: today-section-in 270ms var(--ease-out) both;
+  }
+
+  .today-summary[data-revealed] .today-overview > div {
+    animation: today-section-in 220ms var(--ease-out) both;
+  }
+  .today-summary[data-revealed] .today-overview > div:nth-child(2) { animation-delay: 40ms; }
+  .today-summary[data-revealed] .today-overview > div:nth-child(3) { animation-delay: 80ms; }
+
+  .today-reading-number strong {
+    animation: today-reading-in 200ms var(--ease-out) both;
+  }
+}
+
+@keyframes today-section-in {
+  from { opacity: .55; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes today-reading-in {
+  from { opacity: .5; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .today-summary { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .today-overview { border-top: 1px solid var(--border); }
+  .today-page .page-actions { width: 100%; }
+  .today-page .today-add-button { flex: 1; justify-content: center; }
+}

@@ -1245,49 +1245,6 @@ textarea {
 }
 
 /* Today */
-.today-summary {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 0.9fr;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: var(--surface);
-}
-
-.today-stat {
-  min-width: 0;
-  padding: clamp(14px, 3vw, 26px);
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
-.today-stat + .today-stat {
-  border-left: 1px solid var(--border);
-}
-
-.today-stat-latest {
-  background: color-mix(in srgb, var(--brand-wash) 68%, var(--surface));
-}
-
-.today-stat p {
-  margin-block: 3px 5px;
-}
-
-.today-stat strong {
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: clamp(30px, 5vw, 48px);
-  font-weight: 640;
-  line-height: 1.1;
-  letter-spacing: -0.06em;
-  font-variant-numeric: tabular-nums;
-}
-
-.today-stat small,
-.today-stat-detail {
-  font-size: 12px;
-}
-
 .empty-state {
   padding: clamp(12px, 2vw, 20px);
   border: 1px solid var(--border);
@@ -1411,6 +1368,7 @@ textarea {
 .gluco-modal-header h2 {
   font-size: 25px;
   font-weight: 690;
+  font-family: var(--font-display);
 }
 
 .gluco-close-btn {
@@ -1443,9 +1401,26 @@ textarea {
 
 .reading-form-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+
+.reading-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 0;
+  display: grid;
+  gap: 10px;
+  border: 0;
+}
+
+.reading-fields legend {
+  padding: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.reading-fields > p { color: var(--text-muted); font-size: 13px; }
 
 .gluco-modal .field-group label {
   color: var(--text-muted);
@@ -1473,22 +1448,6 @@ textarea {
 
   .app-header-inner {
     min-height: 56px;
-  }
-
-  .today-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .today-stat-latest {
-    grid-column: 1 / -1;
-  }
-
-  .today-stat + .today-stat {
-    border-top: 1px solid var(--border);
-  }
-
-  .today-stat:nth-child(2) {
-    border-left: 0;
   }
 
   .dock-item, .dock-action {
@@ -1522,20 +1481,6 @@ textarea {
 
   .page-actions .segmented-control button {
     flex: 1;
-  }
-
-  .today-page .page-header-row {
-    flex-wrap: nowrap;
-    align-items: flex-end;
-  }
-
-  .today-page .page-actions {
-    flex-shrink: 0;
-    width: auto;
-  }
-
-  .today-page .page-actions .btn-secondary {
-    padding-inline: 11px;
   }
 
   .api-alert-banner {

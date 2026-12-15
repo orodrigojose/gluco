@@ -133,6 +133,7 @@ export function App() {
               settings={settings}
               onDelete={handleDeleteReading}
               onRefresh={refreshRecords}
+              onAdd={() => setAddModalOpen(true)}
               loading={loading}
             />
           )}
