@@ -30,9 +30,11 @@ jwt:
   expiration: ${JWT_EXPIRATION:900000}
   key: ${JWT_KEY}
 
-# Override these values before deploying outside a development environment.
 app:
   admin:
     email: ${ADMIN_EMAIL:admin@gluco.local}
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:admin123}
+  register-worker:
+    email: ${REGISTER_WORKER_EMAIL:}
+    password: ${REGISTER_WORKER_PASSWORD:}

@@ -4,4 +4,4 @@
   <p>:construction: My personal system for recording blood glucose levels :construction:</p>
 </div>
 
-[working...]
+Consulte o [guia de produção pessoal](docs/production.md) para configurar as contas, os serviços e a validação do deploy.

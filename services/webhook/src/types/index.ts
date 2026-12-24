@@ -12,4 +12,5 @@ export type GlucoIntegration = {
 export type Env = {
   KAFKA_BROKERS: string,
   KAFKA_CLIENT_ID: string,
+  GLUCO_WEBHOOK_TOKEN: string,
 };

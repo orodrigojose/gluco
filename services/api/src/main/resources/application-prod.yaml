@@ -1,0 +1,13 @@
+spring:
+  jpa:
+    show-sql: false
+
+app:
+  personal-production: true
+  admin:
+    email: ${ADMIN_EMAIL}
+    username: ${ADMIN_USERNAME}
+    password: ${ADMIN_PASSWORD}
+  register-worker:
+    email: ${REGISTER_WORKER_EMAIL}
+    password: ${REGISTER_WORKER_PASSWORD}
