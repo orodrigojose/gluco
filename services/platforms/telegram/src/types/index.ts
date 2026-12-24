@@ -20,6 +20,7 @@ export type Env = {
   USER_ID: number;
   BOT_TOKEN: string;
   WEBHOOK_URL: string;
+  GLUCO_WEBHOOK_TOKEN: string;
   KAFKA_BROKERS: string;
   KAFKA_CLIENT_ID: string;
   KAFKA_CONSUMER_GROUP: string;

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { AccountGateway } from '../../application/account';
 import type { CreateGlucosePayload, GlucoseRepository } from '../../application/readings';
-import type { AppSettings, SettingsStore, Theme } from '../../application/settings';
+import type { AppSettings, Theme } from '../../application/settings';
 import {
   CalendarNavIcon, ChartNavIcon, PlusIcon, SettingsNavIcon, TodayNavIcon,
 } from '../components/Icons';
@@ -11,29 +10,28 @@ import { useGlucoseReadings } from '../hooks/useGlucoseReadings';
 import { TodayView } from './TodayView';
 import { WeeklyView } from './WeeklyView';
 import { MetricsView } from './MetricsView';
-import { SettingsView } from './SettingsView';
+import { ProfileView } from './ProfileView';
 
 const NAV_ITEMS = [
   { key: 'today', label: 'Hoje', Icon: TodayNavIcon },
   { key: 'weekly', label: 'Histórico', Icon: CalendarNavIcon },
   { key: 'metrics', label: 'Métricas', Icon: ChartNavIcon },
-  { key: 'settings', label: 'Perfil', Icon: SettingsNavIcon },
+  { key: 'profile', label: 'Perfil', Icon: SettingsNavIcon },
 ] as const;
 
 type TabKey = (typeof NAV_ITEMS)[number]['key'];
 
 interface DashboardProps {
-  accountGateway: AccountGateway;
   repository: GlucoseRepository;
-  settingsStore: SettingsStore;
+  settings: AppSettings;
+  onLogout: () => void;
   initialTheme: Theme;
   onThemeChange: (theme: Theme) => void;
 }
 
-export function Dashboard({ accountGateway, repository, settingsStore, initialTheme, onThemeChange }: DashboardProps) {
+export function Dashboard({ repository, settings, onLogout, initialTheme, onThemeChange }: DashboardProps) {
   const [theme, setTheme] = useState(initialTheme);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
-  const [settings, setSettings] = useState<AppSettings>(() => settingsStore.load());
   const { records, hasLoaded, loadingPhase, error: apiError, refresh: refreshRecords } =
     useGlucoseReadings(repository, settings);
   const loading = loadingPhase !== null;
@@ -50,11 +48,6 @@ export function Dashboard({ accountGateway, repository, settingsStore, initialTh
     const timeoutId = window.setTimeout(() => setSuccessToast(false), 4000);
     return () => window.clearTimeout(timeoutId);
   }, [successToast]);
-
-  const handleUpdateSettings = (next: AppSettings) => {
-    setSettings(next);
-    settingsStore.save(next);
-  };
 
   const handleCreateReading = async (payload: CreateGlucosePayload) => {
     await repository.create(settings, payload);
@@ -111,7 +104,7 @@ export function Dashboard({ accountGateway, repository, settingsStore, initialTh
       </header>
 
       <main className="main-content">
-        {apiError && (
+        {activeTab !== 'profile' && apiError && (
           <div className="api-alert-banner" role="alert">
             <p>
               <strong>Falha ao carregar os registros.</strong> {apiError}
@@ -123,7 +116,7 @@ export function Dashboard({ accountGateway, repository, settingsStore, initialTh
           </div>
         )}
 
-        {activeTab !== 'settings' && (
+        {activeTab !== 'profile' && (
           <ReadingsLoading
             phase={loadingPhase}
             compact={hasLoaded}
@@ -131,7 +124,7 @@ export function Dashboard({ accountGateway, repository, settingsStore, initialTh
           />
         )}
 
-        <div className="view-panel" key={activeTab} aria-busy={loading && activeTab !== 'settings'}>
+        <div className="view-panel" key={activeTab} aria-busy={loading && activeTab !== 'profile'}>
           {hasLoaded && activeTab === 'today' && (
             <TodayView
               records={records}
@@ -151,13 +144,8 @@ export function Dashboard({ accountGateway, repository, settingsStore, initialTh
             <MetricsView records={records} settings={settings} />
           )}
 
-          {activeTab === 'settings' && (
-            <SettingsView
-              accountGateway={accountGateway}
-              repository={repository}
-              settings={settings}
-              onUpdateSettings={handleUpdateSettings}
-            />
+          {activeTab === 'profile' && (
+            <ProfileView email={settings.userEmail} onLogout={onLogout} />
           )}
         </div>
       </main>

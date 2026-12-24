@@ -30,12 +30,34 @@ public class AdminUserSeed implements ApplicationRunner {
     @Value("${app.admin.password}")
     private String password;
 
+    @Value("${app.personal-production:false}")
+    private boolean personalProduction;
+
+    @Value("${app.register-worker.email:}")
+    private String workerEmail;
+
+    @Value("${app.register-worker.password:}")
+    private String workerPassword;
+
     @Override
     public void run(ApplicationArguments args) {
+        if (personalProduction && (email.isBlank() || username.isBlank()
+                || password.isBlank() || password.equals("admin123"))) {
+            throw new IllegalStateException("Configure production administrator credentials.");
+        }
+        if (!workerEmail.isBlank() && (password.equals(workerPassword) || userRepository.findByEmail(workerEmail).isPresent())) {
+            throw new IllegalStateException("Use a dedicated email and password for register-worker.");
+        }
         Role adminRole = roleRepository.findByName(RoleTypeEnum.ADMIN.name())
                 .orElseGet(() -> roleRepository.save(new Role(null, RoleTypeEnum.ADMIN.name())));
 
-        if (userRepository.findByEmail(email).isPresent()) {
+        var existing = userRepository.findByEmail(email);
+        if (existing.isPresent()) {
+            User user = existing.get();
+            if (personalProduction && (!user.roles().contains(adminRole)
+                    || !passwordEncoder.matches(password, user.password()))) {
+                throw new IllegalStateException("The configured administrator credentials do not match the existing account.");
+            }
             return;
         }
 

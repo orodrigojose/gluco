@@ -9,15 +9,21 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class TokenProvider {
-    @Value("${jwt.expiration}")
-    private long expirationTime;
+    private final long expirationTime;
+    private final SecretKey signingKey;
 
-    @Value("${jwt.key}")
-    private String key;
+    public TokenProvider(@Value("${jwt.expiration}") long expirationTime, @Value("${jwt.key}") String key) {
+        if (expirationTime <= 0 || key.isBlank()) {
+            throw new IllegalArgumentException("Configure a JWT signing key and a positive expiration.");
+        }
+        this.expirationTime = expirationTime;
+        this.signingKey = Keys.hmacShaKeyFor(key.getBytes(StandardCharsets.UTF_8));
+    }
 
     public String generateToken(Authentication authentication) {
         UserDetails user = (UserDetails) authentication.getPrincipal();
@@ -32,22 +38,8 @@ public class TokenProvider {
                 .subject(username)
                 .issuedAt(now)
                 .expiration(expiration)
-                .signWith(getSigningKey())
+                .signWith(signingKey)
                 .compact();
-    }
-
-    private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(key.getBytes());
-    }
-
-    public boolean isTokenValid(String token) {
-        try {
-            this.getClaims(token);
-            return true;
-        } catch(Exception e) {
-            return false;
-        }
-
     }
 
     public String getUsername(String token) {
@@ -56,7 +48,7 @@ public class TokenProvider {
 
     private Claims getClaims(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())
+                .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

@@ -3,6 +3,7 @@ package dev.rodrigojse.api.infrastructure.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -35,15 +36,19 @@ public class SecurityConfiguration {
                             response.setStatus(HttpStatus.FORBIDDEN.value());
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/**").permitAll()
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.POST, "/v1/auth/login").permitAll()
+                        .requestMatchers("/v1/auth/register").denyAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/glico", "/v1/glico/").hasAnyRole("ADMIN", "REGISTER_WORKER")
+                        .requestMatchers(HttpMethod.POST, "/v1/glico", "/v1/glico/").hasAnyRole("ADMIN", "REGISTER_WORKER")
+                        .requestMatchers("/v1/glico", "/v1/glico/**").hasRole("ADMIN")
+                        .anyRequest().hasRole("ADMIN")
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 

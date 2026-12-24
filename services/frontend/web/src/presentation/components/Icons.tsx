@@ -36,6 +36,12 @@ export const SettingsNavIcon: React.FC<IconProps> = ({ size = 20, color = 'curre
   </svg>
 );
 
+export const LogoutIcon: React.FC<IconProps> = ({ size = 20, color = 'currentColor' }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m3-12 4 4-4 4m4-4H8" />
+  </svg>
+);
+
 export const FlameIcon: React.FC<IconProps> = ({ size = 18, color = '#EA580C' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <path

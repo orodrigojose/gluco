@@ -4,9 +4,18 @@ import type { WebHookData } from "./type";
 
 class WebHookService {
   async send(body: WebHookData) {
-    const { data } = await axios.post(env.WEBHOOK_URL, body);
-
-    return data;
+    try {
+      const { data } = await axios.post(env.WEBHOOK_URL, body, {
+        headers: { Authorization: `Bearer ${env.GLUCO_WEBHOOK_TOKEN}` },
+        timeout: 10_000,
+        maxRedirects: 0,
+      });
+      return data;
+    } catch (error) {
+      if (!axios.isAxiosError(error)) throw error;
+      const status = error.response?.status;
+      throw new Error(`Gluco webhook request failed${status ? ` (HTTP ${status})` : ""}.`);
+    }
   }
 }
 
