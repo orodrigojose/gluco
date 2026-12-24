@@ -1,5 +1,5 @@
 import type { AccountGateway, AuthSession, RegisteredAccount } from '../../application/account';
-import type { CreateGlucosePayload, GlucoseRepository } from '../../application/readings';
+import type { GlucoseRepository } from '../../application/readings';
 import type { ApiConnection } from '../../application/settings';
 import type { GlucoseRecord } from '../../domain/glucose';
 
@@ -9,11 +9,15 @@ interface ApiResponse<T> {
   message?: string | null;
 }
 
+interface ApiFetchOptions extends RequestInit {
+  onResponse?: () => void;
+  onUnauthorized?: () => void;
+}
+
 async function apiFetch<T>(
   settings: ApiConnection,
   path: string,
-  options: RequestInit = {},
-  onResponse?: () => void,
+  { onResponse, onUnauthorized, ...options }: ApiFetchOptions = {},
 ): Promise<T> {
   const base = settings.apiBaseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
@@ -30,6 +34,7 @@ async function apiFetch<T>(
   });
 
   if (!res.ok) {
+    if (res.status === 401 && settings.token) onUnauthorized?.();
     let errMsg = res.status >= 500
       ? `Servidor indisponível ou falha ao processar a solicitação (HTTP ${res.status})`
       : `HTTP ${res.status}`;
@@ -46,37 +51,35 @@ async function apiFetch<T>(
   return res.json() as Promise<T>;
 }
 
-export const glucoseRepository: GlucoseRepository = {
-  async getAll(
-    settings: ApiConnection,
-    { signal, onResponse } = {},
-  ): Promise<GlucoseRecord[]> {
-    const resp = await apiFetch<ApiResponse<GlucoseRecord[]>>(
-      settings, '/v1/glico/', { signal }, onResponse,
-    );
-    if (!resp.success || !Array.isArray(resp.data)) {
-      throw new Error(resp.message || 'A API retornou uma lista de leituras inválida.');
-    }
-    return resp.data;
-  },
+export function createGlucoseRepository(onUnauthorized: () => void): GlucoseRepository {
+  return {
+    async getAll(settings, { signal, onResponse } = {}) {
+      const resp = await apiFetch<ApiResponse<GlucoseRecord[]>>(
+        settings, '/v1/glico/', { signal, onResponse, onUnauthorized },
+      );
+      if (!resp.success || !Array.isArray(resp.data)) {
+        throw new Error(resp.message || 'A API retornou uma lista de leituras inválida.');
+      }
+      return resp.data;
+    },
 
-  async create(
-    settings: ApiConnection,
-    payload: CreateGlucosePayload
-  ): Promise<GlucoseRecord> {
-    const resp = await apiFetch<ApiResponse<GlucoseRecord>>(settings, '/v1/glico/', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return resp.data;
-  },
+    async create(settings, payload) {
+      const resp = await apiFetch<ApiResponse<GlucoseRecord>>(settings, '/v1/glico/', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        onUnauthorized,
+      });
+      return resp.data;
+    },
 
-  async remove(settings: ApiConnection, id: string): Promise<void> {
-    await apiFetch<ApiResponse<string>>(settings, `/v1/glico/${id}`, {
-      method: 'DELETE',
-    });
-  },
-};
+    async remove(settings, id) {
+      await apiFetch<ApiResponse<string>>(settings, `/v1/glico/${id}`, {
+        method: 'DELETE',
+        onUnauthorized,
+      });
+    },
+  };
+}
 
 export const accountGateway: AccountGateway = {
   async login(

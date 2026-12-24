@@ -1,10 +1,53 @@
-import { useState } from 'react';
+import { sessionExpiresAt } from '../../../application/account';
+import type { AccountGateway } from '../../../application/account';
+import type { SettingsStore } from '../../../application/settings';
 import { LoginIcon } from './LoginIcon';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 import './LoginView.css';
 
-export function LoginView() {
+interface LoginViewProps {
+  accountGateway: AccountGateway;
+  settingsStore: SettingsStore;
+}
+
+export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [mascotLoaded, setMascotLoaded] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const settings = settingsStore.load();
+      const session = await accountGateway.login(
+        { apiBaseUrl: settings.apiBaseUrl, token: null },
+        email,
+        password
+      );
+
+      if (sessionExpiresAt(session.token) <= Date.now()) {
+        throw new Error('A API retornou uma sessão inválida.');
+      }
+
+      settingsStore.save({ ...settings, token: session.token, userEmail: email });
+      window.location.replace('/');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <main className="login-page">
@@ -36,7 +79,7 @@ export function LoginView() {
             <p>Acompanhe suas leituras de glicose.</p>
           </header>
 
-          <form className="login-form" method="post" onSubmit={(event) => event.preventDefault()}>
+          <form className="login-form" method="post" onSubmit={handleSubmit}>
             <div className="field-group">
               <label htmlFor="login-email">E-mail</label>
               <div className="login-field">
@@ -77,7 +120,8 @@ export function LoginView() {
               </div>
             </div>
 
-            <button type="submit" className="btn-primary">Entrar</button>
+            {error && <p role="alert">{error}</p>}
+            <button type="submit" className="btn-primary" disabled={submitting}>{submitting ? "Entrando..." : "Entrar"}</button>
           </form>
         </section>
       </div>
