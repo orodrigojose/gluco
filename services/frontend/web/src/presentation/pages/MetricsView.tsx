@@ -272,7 +272,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
         gsap.set(line, { strokeDasharray: length, strokeDashoffset: length });
         gsap.to(line, {
           strokeDashoffset: 0,
-          duration: 0.8,
+          duration: 0.24,
           ease: 'power2.out',
         });
       });
@@ -280,13 +280,6 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
     },
     { scope: chartRef, dependencies: [chartPoints], revertOnUpdate: true }
   );
-  const areaPath =
-    lineCoords.length > 1
-      ? `M ${lineCoords[0].x},${PAD_T + plotH} ` +
-        lineCoords.map((c) => `L ${c.x},${c.y}`).join(' ') +
-        ` L ${lineCoords[lineCoords.length - 1].x},${PAD_T + plotH} Z`
-      : '';
-
   const totalCount = Math.max(1, currentStats.count);
   const pctHypo = Math.round((currentStats.hypoCount / totalCount) * 100);
   const pctNormal = Math.round((currentStats.normalCount / totalCount) * 100);
@@ -348,7 +341,7 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
       {/* Diabetes Trend Alert Banner */}
       <div className={`trend-banner ${trend.tone}`}>
         <div className="trend-icon-box" style={{ color: trendColor }}>
-          <TrendIcon direction={trend.direction} size={24} color={trendColor} />
+          <TrendIcon direction={trend.direction} />
         </div>
         <div className="trend-text">
           <strong>{trend.title}</strong>
@@ -419,13 +412,6 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
               aria-labelledby="glucose-chart-title"
               aria-describedby="glucose-chart-description"
             >
-              <defs>
-                <linearGradient id="glucoAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--blue-700)" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="var(--blue-700)" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-
               <rect
                 x={PAD_L}
                 y={targetTopY}
@@ -463,13 +449,11 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
                 );
               })}
 
-              {areaPath && <path d={areaPath} fill="url(#glucoAreaGrad)" />}
-
               {lineCoords.length > 1 && (
                 <polyline
                   fill="none"
                   stroke="var(--blue-600)"
-                  strokeWidth="3"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   points={polylinePoints}
@@ -675,10 +659,9 @@ export const MetricsView: React.FC<MetricsViewProps> = ({
                 <div
                   key={src}
                   className="channel-mini-pill"
-                  style={{ borderColor: meta.border, backgroundColor: meta.bg }}
                 >
-                  <PlatformIcon source={src} size={16} />
-                  <span style={{ color: meta.color }}>
+                  <PlatformIcon source={src} />
+                  <span>
                     {meta.label}: <strong>{count}</strong>
                   </span>
                 </div>

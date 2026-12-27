@@ -1,5 +1,4 @@
 .card-surface.profile-card {
-  --profile-cover-color: #203eab;
   --profile-avatar-size: clamp(76px, 11vw, 104px);
   --profile-inset: clamp(18px, 4vw, 34px);
   gap: 0;
@@ -11,7 +10,7 @@
   position: relative;
   height: clamp(104px, 17vw, 164px);
   overflow: hidden;
-  background: var(--profile-cover-color);
+  background: linear-gradient(115deg, var(--spotlight), var(--spotlight-glow) 72%, var(--spotlight-edge));
 }
 
 .profile-cover::before,
@@ -22,7 +21,7 @@
 
 .profile-cover::before {
   inset: 0;
-  background: rgb(3 18 67 / 46%);
+  background: rgb(4 18 47 / 46%);
   clip-path: polygon(74% 0, 100% 0, 100% 100%, 58% 100%);
 }
 
@@ -31,9 +30,9 @@
   inset-inline-end: -22px;
   width: clamp(220px, 38vw, 410px);
   height: 365px;
-  border: 1px solid rgb(231 240 255 / 44%);
+  border: 1px solid rgb(214 231 255 / 44%);
   border-radius: 50%;
-  box-shadow: 0 0 0 22px rgb(231 240 255 / 8%);
+  box-shadow: 0 0 0 22px rgb(214 231 255 / 8%);
   transform: rotate(-20deg);
 }
 

@@ -8,7 +8,7 @@ import { sessionExpiresAt } from './application/account'
 import { accountGateway, createGlucoseRepository } from './infrastructure/http/glucoApi'
 import { settingsStore } from './infrastructure/storage/settingsStore'
 import { loadTheme, saveTheme } from './infrastructure/storage/themeStorage'
-import { Dashboard } from './presentation/pages/Dashboard'
+import { DashboardRoute } from './presentation/pages/DashboardRoute'
 import { LoginView } from './presentation/pages/login/LoginView'
 
 const isLoginPage = window.location.pathname.replace(/\/$/, '') === '/login'
@@ -57,7 +57,7 @@ if (isLoginPage && hasSession) {
       {isLoginPage
         ? <LoginView accountGateway={accountGateway} settingsStore={settingsStore} />
         : (
-          <Dashboard
+          <DashboardRoute
             repository={createGlucoseRepository(logout)}
             settings={settings}
             onLogout={logout}

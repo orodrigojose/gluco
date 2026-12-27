@@ -8,7 +8,8 @@ import {
   getGlucoseStatus,
 } from '../glucoseFormatter';
 import { mealGlucose } from '../../domain/glucoseStatistics';
-import { PlatformIcon, TrashIcon } from './Icons';
+import { Trash2 } from 'lucide-react';
+import { PlatformIcon } from './Icons';
 
 interface ReadingTableProps {
   records: GlucoseRecord[];
@@ -44,7 +45,7 @@ export function ReadingTable({ records, labelledBy, range, onDelete, featuredRec
               <td><time dateTime={record.createdAt}>{time}</time></td>
               <td>
                 {meal && <strong>{meal.label}</strong>}
-                {record.value != null && <p className="reading-table-note">Glicemia sem horário relativo à refeição · {record.value} mg/dL</p>}
+                {record.value != null && <p className="reading-table-note">Glicemia avulsa · {record.value} mg/dL</p>}
                 {before != null && <p className="reading-table-note">Antes · {before} mg/dL</p>}
                 {after != null && <p className="reading-table-note">Depois · {after} mg/dL</p>}
                 {record.insulinUnits != null && <p className="reading-table-note">Insulina · {formatInsulinUnits(record.insulinUnits)}</p>}
@@ -56,7 +57,7 @@ export function ReadingTable({ records, labelledBy, range, onDelete, featuredRec
               </td>
               <td>
                 <span className="reading-table-source">
-                  {record.source && <PlatformIcon source={record.source} size={16} />}
+                  {record.source && <PlatformIcon source={record.source} />}
                   <span>{source?.label ?? 'Não informada'}</span>
                 </span>
               </td>
@@ -69,7 +70,7 @@ export function ReadingTable({ records, labelledBy, range, onDelete, featuredRec
                     title="Excluir leitura"
                     onClick={() => onDelete(record.id)}
                   >
-                    <TrashIcon size={16} />
+                    <Trash2 aria-hidden="true" size={16} />
                   </button>
                 </td>
               )}
