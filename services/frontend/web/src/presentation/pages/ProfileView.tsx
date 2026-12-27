@@ -1,4 +1,5 @@
-import { LogoutIcon, PlatformIcon } from '../components/Icons';
+import { LogOut } from 'lucide-react';
+import { PlatformIcon } from '../components/Icons';
 import { PageHeader } from '../components/PageHeader';
 import './ProfileView.css';
 
@@ -47,7 +48,7 @@ export function ProfileView({ email, onLogout }: ProfileViewProps) {
             {CHANNELS.map(({ source, name, description }) => (
               <li key={source}>
                 <span className="profile-channel-icon" aria-hidden="true">
-                  <PlatformIcon source={source} size={26} />
+                  <PlatformIcon source={source} />
                 </span>
                 <div>
                   <strong>{name}</strong>
@@ -64,7 +65,7 @@ export function ProfileView({ email, onLogout }: ProfileViewProps) {
             <p>Encerra a sessão neste navegador.</p>
           </div>
           <button type="button" className="btn-danger profile-logout" onClick={onLogout}>
-            <LogoutIcon size={18} />
+            <LogOut aria-hidden="true" size={18} />
             Sair da conta
           </button>
         </section>

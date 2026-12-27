@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { AppSettings } from '../../application/settings';
 import type { GlucoseRecord } from '../../domain/glucose';
@@ -93,13 +94,13 @@ export function WeeklyView({ records, settings }: WeeklyViewProps) {
             <p className="history-range" aria-live="polite">{dateLabel.format(windowStart)} a {dateLabel.format(lastDay)}</p>
           </div>
           <div className="week-nav">
-            <button className="icon-nav-btn" aria-label="12 semanas anteriores" type="button" onClick={() => page(-1)}>‹</button>
+            <button className="icon-nav-btn" aria-label="12 semanas anteriores" type="button" onClick={() => page(-1)}><ChevronLeft aria-hidden="true" size={18} /></button>
             <button className="btn-secondary small" type="button" onClick={() => {
               const now = new Date();
               setWindowEnd(startOfWeek(now));
               setSelectedDate(now);
             }}>Hoje</button>
-            <button className="icon-nav-btn" aria-label="12 semanas seguintes" type="button" onClick={() => page(1)}>›</button>
+            <button className="icon-nav-btn" aria-label="12 semanas seguintes" type="button" onClick={() => page(1)}><ChevronRight aria-hidden="true" size={18} /></button>
           </div>
         </div>
 

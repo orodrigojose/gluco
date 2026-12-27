@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CreateGlucosePayload, GlucoseRepository } from '../../application/readings';
 import type { AppSettings, Theme } from '../../application/settings';
-import {
-  CalendarNavIcon, ChartNavIcon, PlusIcon, SettingsNavIcon, TodayNavIcon,
-} from '../components/Icons';
+import { CalendarDays, ChartNoAxesCombined, Check, House, Moon, Plus, Sun, User, X } from 'lucide-react';
 import { AddReadingModal } from '../components/AddReadingModal';
+import { PageHeader } from '../components/PageHeader';
 import { ReadingsLoading } from '../components/ReadingsLoading';
 import { useGlucoseReadings } from '../hooks/useGlucoseReadings';
 import { TodayView } from './TodayView';
@@ -13,10 +12,10 @@ import { MetricsView } from './MetricsView';
 import { ProfileView } from './ProfileView';
 
 const NAV_ITEMS = [
-  { key: 'today', label: 'Hoje', Icon: TodayNavIcon },
-  { key: 'weekly', label: 'Histórico', Icon: CalendarNavIcon },
-  { key: 'metrics', label: 'Métricas', Icon: ChartNavIcon },
-  { key: 'profile', label: 'Perfil', Icon: SettingsNavIcon },
+  { key: 'today', label: 'Hoje', Icon: House },
+  { key: 'weekly', label: 'Histórico', Icon: CalendarDays },
+  { key: 'metrics', label: 'Métricas', Icon: ChartNoAxesCombined },
+  { key: 'profile', label: 'Perfil', Icon: User },
 ] as const;
 
 type TabKey = (typeof NAV_ITEMS)[number]['key'];
@@ -37,6 +36,7 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
   const loading = loadingPhase !== null;
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [successToast, setSuccessToast] = useState(false);
+  const viewTitle = NAV_ITEMS.find(({ key }) => key === activeTab)?.label ?? 'Hoje';
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -72,13 +72,14 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
         window.scrollTo(0, 0);
       }}
     >
-      <Icon size={21} />
-      <span>{label}</span>
+      <Icon aria-hidden="true" size={20} />
+      <span className="dock-label">{label}</span>
     </button>
   );
 
   return (
     <div className="gluco-shell">
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
       <header className="app-header">
         <div className="app-header-inner">
           <div className="app-brand">
@@ -87,28 +88,42 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
             </span>
             <span>Glucolog</span>
           </div>
+          <nav className="side-nav" aria-label="Navegação principal">
+            {NAV_ITEMS.map(renderNavItem)}
+            {(activeTab !== 'today' || !hasLoaded) && (
+              <button
+                type="button"
+                className="btn-primary side-action"
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  setAddModalOpen(true);
+                }}
+              >
+                <Plus aria-hidden="true" size={18} />
+                Nova leitura
+              </button>
+            )}
+          </nav>
           <button
             type="button"
             className="theme-toggle"
             onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
             aria-label={`Mudar para tema ${theme === 'dark' ? 'claro' : 'escuro'}`}
-            aria-pressed={theme === 'dark'}
           >
-            {theme === 'dark' ? (
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
-            ) : (
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.7 8.7 0 1 0 20.2 15.4Z" /></svg>
-            )}
+            {theme === 'dark' ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
+            <span>{theme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span>
           </button>
         </div>
       </header>
 
-      <main className="main-content">
+      <main id="conteudo" className="main-content" tabIndex={-1}>
+        {activeTab !== 'profile' && apiError && !hasLoaded && <PageHeader title={viewTitle} />}
         {activeTab !== 'profile' && apiError && (
           <div className="api-alert-banner" role="alert">
             <p>
-              <strong>Falha ao carregar os registros.</strong> {apiError}
-              {hasLoaded && ' Exibindo a última consulta.'}
+              <strong>Não foi possível carregar as leituras.</strong>{' '}
+              {hasLoaded ? 'Os dados abaixo são da última consulta.' : 'Tente consultar novamente.'}
             </p>
             <button type="button" className="btn-secondary small" onClick={refreshRecords}>
               Tentar novamente
@@ -118,9 +133,10 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
 
         {activeTab !== 'profile' && (
           <ReadingsLoading
-            phase={loadingPhase}
+            loading={loading}
             compact={hasLoaded}
             loadedCount={hasLoaded && !apiError ? records.length : null}
+            view={activeTab}
           />
         )}
 
@@ -155,14 +171,14 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
         <button
           type="button"
           className="dock-action"
+          aria-label="Nova leitura"
           aria-haspopup="dialog"
           onClick={(event) => {
             event.currentTarget.focus();
             setAddModalOpen(true);
           }}
         >
-          <span className="dock-action-icon"><PlusIcon size={23} /></span>
-          <span>Nova leitura</span>
+          <Plus aria-hidden="true" size={24} />
         </button>
         {NAV_ITEMS.slice(2).map(renderNavItem)}
       </nav>
@@ -175,16 +191,16 @@ export function Dashboard({ repository, settings, onLogout, initialTheme, onThem
       )}
 
       {successToast && (
-        <div className="success-toast" role="status" aria-live="polite">
-          <span aria-hidden="true">✓</span>
-          <strong>Leitura salva.</strong>
+        <div className="success-toast">
+          <Check aria-hidden="true" size={18} />
+          <strong role="status">Leitura salva.</strong>
           <button
             type="button"
             className="success-toast-close"
             onClick={() => setSuccessToast(false)}
             aria-label="Dispensar confirmação"
           >
-            ×
+            <X aria-hidden="true" size={18} />
           </button>
         </div>
       )}
