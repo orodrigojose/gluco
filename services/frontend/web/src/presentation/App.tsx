@@ -4,7 +4,7 @@ import { sessionExpiresAt } from '../application/account';
 import type { AccountGateway } from '../application/account';
 import type { ProfileStore } from '../application/profile';
 import type { GlucoseRepository } from '../application/readings';
-import type { AppSettings, SettingsStore, Theme } from '../application/settings';
+import type { AppSettings, Theme } from '../application/settings';
 import { LandingView } from './pages/LandingView';
 import { LoginView } from './pages/login/LoginView';
 import { DIARY_PATH, diaryReturnPath, HOME_PATH, legacyDiaryPaths, LOGIN_PATH, matchDiaryPage } from './routes';
@@ -14,22 +14,15 @@ const DashboardRoute = lazy(() => import('./pages/DashboardRoute'));
 
 interface AppProps {
   accountGateway: AccountGateway;
-  settingsStore: SettingsStore;
+  initialSettings: AppSettings;
   profileStore: ProfileStore;
   createRepository: (onUnauthorized: () => void) => GlucoseRepository;
   initialTheme: Theme;
   onThemeChange: (theme: Theme) => void;
 }
 
-function readSession(settingsStore: SettingsStore): AppSettings {
-  const settings = settingsStore.load();
-  return sessionExpiresAt(settings.token) > Date.now()
-    ? settings
-    : { ...settings, token: null, userEmail: '' };
-}
-
-export function App({ accountGateway, settingsStore, profileStore, createRepository, initialTheme, onThemeChange }: AppProps) {
-  const [settings, setSettings] = useState(() => readSession(settingsStore));
+export function App({ accountGateway, initialSettings, profileStore, createRepository, initialTheme, onThemeChange }: AppProps) {
+  const [settings, setSettings] = useState(initialSettings);
   const [theme, setTheme] = useState(initialTheme);
   const navigate = useNavigate();
   const location = useLocation();
@@ -37,15 +30,8 @@ export function App({ accountGateway, settingsStore, profileStore, createReposit
   const hasSession = settings.token !== null;
 
   const clearSession = useCallback((token: string | null) => {
-    const current = settingsStore.load();
-    if (current.token !== token) {
-      setSettings(readSession(settingsStore));
-      return;
-    }
-    const cleared = { ...current, token: null, userEmail: '' };
-    if (current.token) settingsStore.save(cleared);
-    setSettings(cleared);
-  }, [settingsStore]);
+    setSettings((current) => current.token === token ? initialSettings : current);
+  }, [initialSettings]);
 
   const repository = useMemo(
     () => createRepository(() => clearSession(settings.token)),
@@ -58,28 +44,20 @@ export function App({ accountGateway, settingsStore, profileStore, createReposit
   }
 
   useEffect(() => {
-    function checkStoredSession() {
-      const current = readSession(settingsStore);
-      if (current.token !== settings.token) setSettings(current);
-    }
-    window.addEventListener('storage', checkStoredSession);
-    window.addEventListener('pageshow', checkStoredSession);
-    return () => {
-      window.removeEventListener('storage', checkStoredSession);
-      window.removeEventListener('pageshow', checkStoredSession);
-    };
-  }, [settings.token, settingsStore]);
-
-  useEffect(() => {
     if (!settings.token) return;
     let timeout: number;
     function checkExpiration() {
+      window.clearTimeout(timeout);
       const remaining = expiresAt - Date.now();
       if (remaining <= 0) clearSession(settings.token);
       else timeout = window.setTimeout(checkExpiration, Math.min(remaining, 2_147_483_647));
     }
     checkExpiration();
-    return () => window.clearTimeout(timeout);
+    window.addEventListener('pageshow', checkExpiration);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener('pageshow', checkExpiration);
+    };
   }, [expiresAt, clearSession, settings.token]);
 
   useEffect(() => {
@@ -91,18 +69,13 @@ export function App({ accountGateway, settingsStore, profileStore, createReposit
     onThemeChange(theme);
   }, [theme, onThemeChange]);
 
-  function login(next: AppSettings) {
-    settingsStore.save(next);
-    setSettings(next);
-  }
-
   return (
     <Routes>
       <Route path={HOME_PATH} element={hasSession ? <Navigate to={DIARY_PATH} replace /> : <LandingView />} />
       <Route path="/index.html" element={<Navigate to={HOME_PATH} replace />} />
       <Route path={LOGIN_PATH} element={hasSession
         ? <Navigate to={diaryReturnPath(location.state)} replace />
-        : <LoginView accountGateway={accountGateway} settingsStore={settingsStore} onLogin={login} />} />
+        : <LoginView accountGateway={accountGateway} initialSettings={initialSettings} onLogin={setSettings} />} />
       {legacyDiaryPaths.map(({ from, to }) => <Route key={from} path={from} element={<Navigate to={to} replace />} />)}
       <Route path={`${DIARY_PATH}/*`} element={hasSession
         ? (

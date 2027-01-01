@@ -1,6 +1,6 @@
 import { sessionExpiresAt } from '../../../application/account';
 import type { AccountGateway } from '../../../application/account';
-import type { AppSettings, SettingsStore } from '../../../application/settings';
+import type { AppSettings } from '../../../application/settings';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EyeOff } from 'lucide-react';
 import { Brand } from '../../components/Brand';
@@ -11,11 +11,11 @@ import './LoginView.css';
 
 interface LoginViewProps {
   accountGateway: AccountGateway;
-  settingsStore: SettingsStore;
+  initialSettings: AppSettings;
   onLogin: (settings: AppSettings) => void;
 }
 
-export function LoginView({ accountGateway, settingsStore, onLogin }: LoginViewProps) {
+export function LoginView({ accountGateway, initialSettings, onLogin }: LoginViewProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [searchParams] = useSearchParams();
   const [notice, setNotice] = useState<'recover' | 'signup' | null>(() =>
@@ -49,9 +49,8 @@ export function LoginView({ accountGateway, settingsStore, onLogin }: LoginViewP
     setSubmitting(true);
 
     try {
-      const settings = settingsStore.load();
       const session = await accountGateway.login(
-        { apiBaseUrl: settings.apiBaseUrl, token: null },
+        { apiBaseUrl: initialSettings.apiBaseUrl, token: null },
         email,
         password
       );
@@ -60,7 +59,7 @@ export function LoginView({ accountGateway, settingsStore, onLogin }: LoginViewP
         throw new Error('A API retornou uma sessão inválida.');
       }
 
-      onLogin({ ...settings, token: session.token, userEmail: email });
+      onLogin({ ...initialSettings, token: session.token, userEmail: email });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
     } finally {

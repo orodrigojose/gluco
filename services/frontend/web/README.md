@@ -42,3 +42,9 @@ bun run build
 - `src/presentation` contém as telas React, os hooks e os estilos. O login fica em `src/presentation/pages/login` e o perfil em `src/presentation/pages/ProfileView.tsx`.
 
 O `src/main.tsx` conecta os adaptadores às telas. O domínio é independente do React, da API e do armazenamento.
+
+### Sessão no navegador
+
+O token Bearer fica apenas na memória da aba. Recarregar a página ou abrir o diário em outra aba exige novo login. Sair encerra a sessão local da aba atual. A expiração do token e uma resposta HTTP 401 também encerram essa sessão.
+
+Na inicialização, o frontend remove o token e o e-mail das configurações legadas e preserva as metas numéricas. O tema e o perfil local continuam separados. A remoção local não revoga tokens já emitidos pela API.

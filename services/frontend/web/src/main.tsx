@@ -6,10 +6,11 @@ import './presentation/styles/global.css'
 import './presentation/styles/motion.css'
 import { accountGateway, createGlucoseRepository } from './infrastructure/http/glucoApi'
 import { profileStore } from './infrastructure/storage/profileStore'
-import { settingsStore } from './infrastructure/storage/settingsStore'
+import { loadInitialSettings } from './infrastructure/storage/settingsStore'
 import { loadTheme, saveTheme } from './infrastructure/storage/themeStorage'
 import { App } from './presentation/App'
 
+const initialSettings = loadInitialSettings()
 const initialTheme = loadTheme() ?? 'light'
 document.documentElement.dataset.theme = initialTheme
 
@@ -17,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter useTransitions={false}>
       <App accountGateway={accountGateway} createRepository={createGlucoseRepository}
-        profileStore={profileStore} settingsStore={settingsStore} initialTheme={initialTheme} onThemeChange={saveTheme} />
+        profileStore={profileStore} initialSettings={initialSettings} initialTheme={initialTheme} onThemeChange={saveTheme} />
     </BrowserRouter>
   </StrictMode>,
 )

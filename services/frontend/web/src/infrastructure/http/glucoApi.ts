@@ -29,6 +29,7 @@ async function apiFetch<T>(
 
   const res = await fetch(`${base}${path}`, {
     ...options,
+    cache: 'no-store',
     headers,
   });
 

@@ -13,8 +13,3 @@ export interface AppSettings extends ApiConnection {
 export const DEFAULT_API_URL = '/api';
 
 export type Theme = 'light' | 'dark';
-
-export interface SettingsStore {
-  load(): AppSettings;
-  save(settings: AppSettings): void;
-}

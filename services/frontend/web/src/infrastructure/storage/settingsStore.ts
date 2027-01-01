@@ -1,39 +1,52 @@
 import { DEFAULT_API_URL } from '../../application/settings';
-import type { AppSettings, SettingsStore } from '../../application/settings';
+import type { AppSettings } from '../../application/settings';
 
 const SETTINGS_KEY = 'gluco_desktop_settings_v1';
 
-const DEFAULT_SETTINGS: AppSettings = {
-  apiBaseUrl: DEFAULT_API_URL,
-  targetMin: 70,
-  targetMax: 180,
-  dailyGoal: 4,
-  userEmail: 'example@glucolog.com',
-  token: null,
-};
+type SettingsStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type Preferences = Pick<AppSettings, 'targetMin' | 'targetMax' | 'dailyGoal'>;
 
-function loadSettings(): AppSettings {
+function readPreferences(storage: SettingsStorage): Partial<Preferences> {
+  const raw = storage.getItem(SETTINGS_KEY);
+  if (!raw) return {};
+
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const saved = JSON.parse(raw) as Partial<AppSettings>;
-    const savedApiUrl = saved.apiBaseUrl?.replace(/\/+$/, '');
-    const usesDefaultApi = !savedApiUrl || savedApiUrl === DEFAULT_API_URL || savedApiUrl === 'http://localhost:8080';
-    return {
-      apiBaseUrl: DEFAULT_API_URL,
-      targetMin: saved.targetMin ?? DEFAULT_SETTINGS.targetMin,
-      targetMax: saved.targetMax ?? DEFAULT_SETTINGS.targetMax,
-      dailyGoal: saved.dailyGoal ?? DEFAULT_SETTINGS.dailyGoal,
-      userEmail: saved.userEmail ?? DEFAULT_SETTINGS.userEmail,
-      token: usesDefaultApi ? saved.token ?? null : null,
+    const saved = JSON.parse(raw);
+    const preferences = {
+      targetMin: Number.isFinite(saved?.targetMin) ? saved.targetMin : undefined,
+      targetMax: Number.isFinite(saved?.targetMax) ? saved.targetMax : undefined,
+      dailyGoal: Number.isFinite(saved?.dailyGoal) ? saved.dailyGoal : undefined,
     };
+
+    // Older versions stored credentials alongside preferences. Never restore them.
+    const sanitized = JSON.stringify(preferences);
+    if (raw !== sanitized) storage.setItem(SETTINGS_KEY, sanitized);
+    return preferences;
   } catch {
-    return DEFAULT_SETTINGS;
+    storage.removeItem(SETTINGS_KEY);
+    return {};
   }
 }
 
-function saveSettings(settings: AppSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-}
+export function loadInitialSettings(storage?: SettingsStorage): AppSettings {
+  const defaults: AppSettings = {
+    apiBaseUrl: DEFAULT_API_URL,
+    targetMin: 70,
+    targetMax: 180,
+    dailyGoal: 4,
+    userEmail: '',
+    token: null,
+  };
 
-export const settingsStore: SettingsStore = { load: loadSettings, save: saveSettings };
+  try {
+    const preferences = readPreferences(storage ?? localStorage);
+    return {
+      ...defaults,
+      targetMin: preferences.targetMin ?? defaults.targetMin,
+      targetMax: preferences.targetMax ?? defaults.targetMax,
+      dailyGoal: preferences.dailyGoal ?? defaults.dailyGoal,
+    };
+  } catch {
+    return defaults;
+  }
+}
