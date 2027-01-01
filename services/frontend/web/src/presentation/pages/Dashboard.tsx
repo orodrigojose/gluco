@@ -1,3 +1,4 @@
+import { InstallApp } from '../components/InstallApp';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Moon, Sun, X } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -104,7 +105,7 @@ export function Dashboard({ repository, settings, profileStore, onLogout, theme,
         <button type="button" className="btn-primary sidebar-add" aria-haspopup="dialog" onClick={() => setAddModalOpen(true)}>
           <img src="/glucolog/side-plus.svg" alt="" />Anotar glicemia
         </button>
-        <div className="sidebar-footer"><strong className="section-label">Gluco Log</strong><p>Diário pessoal de glicemia</p></div>
+        <InstallApp />
       </aside>
 
       <div className="diary-workspace">
@@ -113,6 +114,7 @@ export function Dashboard({ repository, settings, profileStore, onLogout, theme,
           <div className="diary-breadcrumb">
             <span>Meu diário</span><img src="/glucolog/breadcrumb-chevron.svg" alt="" /><strong>{view?.label}</strong>
           </div>
+          <InstallApp mobile />
           <button
             type="button"
             className="theme-toggle"

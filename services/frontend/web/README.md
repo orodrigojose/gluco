@@ -48,3 +48,11 @@ O `src/main.tsx` conecta os adaptadores às telas. O domínio é independente do
 O token Bearer fica apenas na memória da aba. Recarregar a página ou abrir o diário em outra aba exige novo login. Sair encerra a sessão local da aba atual. A expiração do token e uma resposta HTTP 401 também encerram essa sessão.
 
 Na inicialização, o frontend remove o token e o e-mail das configurações legadas e preserva as metas numéricas. O tema e o perfil local continuam separados. A remoção local não revoga tokens já emitidos pela API.
+
+### Instalação como aplicativo
+
+Sirva o resultado de `bun run build` na raiz de uma origem HTTPS com suporte às rotas do React Router. Para testar localmente, execute `bun run preview` e abra o endereço em localhost. O service worker é registrado na compilação de produção.
+
+Depois de entrar, use **Instalar aplicativo** na barra lateral ou o ícone de instalação na barra superior do celular. Se o navegador não disponibilizar o diálogo nativo, o botão mostra instruções. No iPhone e no iPad, abra o site no Safari e use **Compartilhar → Adicionar à Tela de Início**.
+
+O aplicativo abre em `/diary`. Sem conexão, o service worker mostra uma página de recuperação para navegações. Ele não intercepta `/api` nem armazena registros, credenciais ou respostas da API.

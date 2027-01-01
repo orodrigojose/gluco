@@ -1,0 +1,44 @@
+.install-thanks {
+  position: fixed;
+  z-index: 10;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  width: min(406px, 100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 10px 16px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 12px 36px rgb(8 33 84 / 20%);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.install-thanks p { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.install-thanks button { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; }
+.thanks-mascot { position: relative; flex: none; }
+.thanks-mascot img { width: 52px; border-radius: 15px; }
+.thanks-mascot svg { position: absolute; top: -5px; right: -6px; color: #f3af29; }
+.thanks-mascot svg:last-child { top: 70%; left: -6px; color: var(--brand); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .install-thanks { animation: thanks-enter 360ms var(--motion-ease-out) backwards; }
+  .thanks-mascot img { animation: thanks-bounce 620ms ease-in-out 120ms; }
+  .thanks-mascot svg { animation: thanks-sparkle 460ms var(--motion-ease-out) 250ms backwards; }
+  .thanks-mascot svg:last-child { animation-delay: 380ms; }
+}
+
+@keyframes thanks-enter {
+  from { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes thanks-bounce {
+  35% { transform: translateY(-5px) rotate(-9deg); }
+  65% { transform: translateY(1px) rotate(5deg); }
+}
+@keyframes thanks-sparkle {
+  from { opacity: 0; transform: scale(0) rotate(-60deg); }
+  70% { transform: scale(1.25); }
+}

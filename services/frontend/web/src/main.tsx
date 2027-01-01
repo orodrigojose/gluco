@@ -9,7 +9,10 @@ import { profileStore } from './infrastructure/storage/profileStore'
 import { loadInitialSettings } from './infrastructure/storage/settingsStore'
 import { loadTheme, saveTheme } from './infrastructure/storage/themeStorage'
 import { App } from './presentation/App'
+import { initializeInstall } from './presentation/installApp'
+import { InstallThanks } from './presentation/components/InstallThanks'
 
+initializeInstall()
 const initialSettings = loadInitialSettings()
 const initialTheme = loadTheme() ?? 'light'
 document.documentElement.dataset.theme = initialTheme
@@ -19,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter useTransitions={false}>
       <App accountGateway={accountGateway} createRepository={createGlucoseRepository}
         profileStore={profileStore} initialSettings={initialSettings} initialTheme={initialTheme} onThemeChange={saveTheme} />
+      <InstallThanks />
     </BrowserRouter>
   </StrictMode>,
 )
