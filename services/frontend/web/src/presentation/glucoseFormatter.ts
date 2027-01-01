@@ -41,7 +41,7 @@ export const MEAL_META: Record<
   { label: string; short: string; order: number; color: string }
 > = {
   BREAKFAST: {
-    label: 'Café da Manhã',
+    label: 'Café da manhã',
     short: 'Café',
     order: 0,
     color: '#D97706',
@@ -66,28 +66,30 @@ export const MEAL_META: Record<
   },
 };
 
-export function formatTime(dateInput: Date | string): string {
-  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  return new Intl.DateTimeFormat('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(d);
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const fullDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const monthYearFormatter = new Intl.DateTimeFormat('pt-BR', {
+  month: 'long',
+  year: 'numeric',
+});
+
+export function formatTime(date: Date | string): string {
+  return timeFormatter.format(typeof date === 'string' ? new Date(date) : date);
 }
 
-export function formatFullDate(dateInput: Date | string): string {
-  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  return new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(d);
+export function formatFullDate(date: Date | string): string {
+  return fullDateFormatter.format(typeof date === 'string' ? new Date(date) : date);
 }
 
 export function formatMonthYear(date: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', {
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
+  return monthYearFormatter.format(date);
 }
 
 export function readingPhase(period: MealReadingPeriod | null) {

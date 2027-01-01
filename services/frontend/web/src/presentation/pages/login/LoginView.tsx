@@ -1,7 +1,10 @@
 import { sessionExpiresAt } from '../../../application/account';
 import type { AccountGateway } from '../../../application/account';
-import type { SettingsStore } from '../../../application/settings';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import type { AppSettings, SettingsStore } from '../../../application/settings';
+import { Link, useSearchParams } from 'react-router-dom';
+import { EyeOff } from 'lucide-react';
+import { Brand } from '../../components/Brand';
+import { HOME_PATH, SIGN_UP_PARAM } from '../../routes';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import './LoginView.css';
@@ -9,10 +12,14 @@ import './LoginView.css';
 interface LoginViewProps {
   accountGateway: AccountGateway;
   settingsStore: SettingsStore;
+  onLogin: (settings: AppSettings) => void;
 }
 
-export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
+export function LoginView({ accountGateway, settingsStore, onLogin }: LoginViewProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [notice, setNotice] = useState<'recover' | 'signup' | null>(() =>
+    searchParams.has(SIGN_UP_PARAM) ? 'signup' : null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issue, setIssue] = useState<'email' | 'password' | null>(null);
@@ -53,8 +60,7 @@ export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
         throw new Error('A API retornou uma sessão inválida.');
       }
 
-      settingsStore.save({ ...settings, token: session.token, userEmail: email });
-      window.location.replace('/');
+      onLogin({ ...settings, token: session.token, userEmail: email });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
     } finally {
@@ -65,41 +71,19 @@ export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
   return (
     <main className="login-page">
       <div className="login-layout">
-        <div className="login-mark">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="32" height="32" />
-          <span>Glucolog</span>
-        </div>
-        <header className="login-welcome">
-          <div className="login-greeting">
-            <p className="login-welcome-title">Bom te ver<br />de novo.</p>
-            <p>Acesse seu diário de glicemia.</p>
-          </div>
-          <div className="login-illustration" aria-hidden="true">
-            <img
-              src={`${import.meta.env.BASE_URL}login-mascot.webp`}
-              alt=""
-              width="720"
-              height="720"
-              decoding="async"
-            />
-          </div>
-        </header>
-
+        <Link className="login-home" to={HOME_PATH} aria-label="Gluco Log, início"><Brand /></Link>
         <section className="login-card" aria-labelledby="login-heading">
-          <h1 id="login-heading">
-            <span className="login-heading-compact">Entrar na sua conta</span>
-            <span className="login-heading-wide">Entrar no Glucolog</span>
-          </h1>
-          <p className="login-description">Acompanhe suas leituras de glicose.</p>
+          <h1 id="login-heading">Entre na sua conta</h1>
+          <p className="login-description">Seu diário está aqui.</p>
           <form className="login-form" method="post" onSubmit={handleSubmit} noValidate>
             <div className="field-group">
               <label htmlFor="login-email">E-mail</label>
               <div className="login-field">
-                <span className="login-field-icon"><Mail aria-hidden="true" size={18} /></span>
                 <input
                   id="login-email"
                   name="email"
                   type="email"
+                  placeholder="seu@email.com"
                   className="gluco-input"
                   autoComplete="username"
                   autoCapitalize="none"
@@ -115,11 +99,11 @@ export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
             <div className="field-group">
               <label htmlFor="login-password">Senha</label>
               <div className="login-field login-password">
-                <span className="login-field-icon"><LockKeyhole aria-hidden="true" size={18} /></span>
                 <input
                   id="login-password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
+                  placeholder="Digite sua senha"
                   className="gluco-input"
                   autoComplete="current-password"
                   required
@@ -134,20 +118,31 @@ export function LoginView({ accountGateway, settingsStore }: LoginViewProps) {
                   aria-controls="login-password"
                   onClick={() => setShowPassword((visible) => !visible)}
                 >
-                  {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                  {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <img src="/glucolog/password-eye.svg" alt="" />}
                 </button>
               </div>
               {issue === 'password' && <p id="login-password-error" className="field-error" role="alert">Informe sua senha.</p>}
             </div>
 
+            <button type="button" className="login-link login-recover" aria-expanded={notice === 'recover'}
+              onClick={() => setNotice(notice === 'recover' ? null : 'recover')}>Esqueci minha senha</button>
+            {notice === 'recover' && <p className="login-notice" role="status">A recuperação de senha ainda não está disponível. Para redefinir seu acesso, fale com quem administra sua conta.</p>}
             {error && <p className="gluco-error-box" role="alert">{error}</p>}
             <button type="submit" className="btn-primary login-submit" disabled={submitting}>
               <span>{submitting ? 'Entrando…' : 'Entrar'}</span>
-              <ArrowRight aria-hidden="true" size={18} />
             </button>
           </form>
-          <p className="visually-hidden" role="status">{submitting ? 'Entrando no Glucolog.' : ''}</p>
+          <p className="login-signup">Novo por aqui? <button type="button" className="login-link" aria-expanded={notice === 'signup'}
+            onClick={() => setNotice(notice === 'signup' ? null : 'signup')}>Crie sua conta</button></p>
+          {notice === 'signup' && <p className="login-notice" role="status">O cadastro público está indisponível. Entre com uma conta existente.</p>}
         </section>
+      </div>
+      <div className="login-art" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 760px)" srcSet="/glucolog/login-circle-mobile.svg" />
+          <img className="login-circle" src="/glucolog/login-circle.svg" alt="" />
+        </picture>
+        <img className="login-mascot" src="/glucolog/mascot-surprised.png" alt="" />
       </div>
     </main>
   );

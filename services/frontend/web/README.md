@@ -1,11 +1,11 @@
-# Glucolog Web
+# Gluco Log Web
 
 Painel em português para consultar as medições do Gluco.
 
-- **Hoje** mostra as leituras do dia, o horário e o canal de origem (WhatsApp, Telegram ou Web).
-- **Histórico** mostra os registros de segunda a domingo. Escolha uma data para abrir sua semana e clique em um dia para ver as leituras.
-- **Métricas** mostra a média, as máximas e as leituras acima da meta nos períodos de hoje, últimos 7 dias e últimos 30 dias. A API fornece medições de glicose em mg/dL.
-- **Perfil** exibe o e-mail da conta conectada.
+- **Hoje** mostra a última medição, a trilha das refeições e as notas do dia. Use **Anotar glicemia** para registrar uma medição.
+- **Histórico** permite consultar por mês, período ou dia. Selecione uma data para ver as medições e notas.
+- **Métricas** compara as médias diárias de 7, 14 ou 30 dias e as medições antes e depois das refeições.
+- **Perfil** exibe o e-mail da conta. O nome e o avatar são exibidos em modo de leitura e preservam as preferências locais anteriores.
 
 ## Desenvolvimento local
 
@@ -17,9 +17,9 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Abra <http://localhost:5173>. O frontend consulta `/api/v1/glico/` e o Vite encaminha o pedido para `http://localhost:8080/v1/glico/`.
+Abra <http://localhost:5173> para ver a página inicial pública. O diário autenticado consulta `/api/v1/glico/` e o Vite encaminha o pedido para `http://localhost:8080/v1/glico/`.
 
-A página de login está em <http://localhost:5173/login>. O painel redireciona para ela quando a sessão está ausente ou expirada. Para encerrar a sessão, abra **Perfil** e clique em **Sair**.
+A página de login está em <http://localhost:5173/login>. Depois de entrar, o diário abre em `/diary`. As telas podem ser abertas diretamente em `/diary/history`, `/diary/metrics` e `/diary/profile`. O endereço antigo `/diary/profile/edit` redireciona para o perfil. Para encerrar a sessão, abra **Perfil** e clique em **Sair da conta**.
 
 Para usar um backend em outro endereço, configure `GLUCO_API_TARGET` no arquivo `.env.local` deste diretório. O frontend usa o prefixo `/api`.
 
@@ -27,7 +27,7 @@ Para usar um backend em outro endereço, configure `GLUCO_API_TARGET` no arquivo
 GLUCO_API_TARGET=http://localhost:8081
 ```
 
-Em um servidor de produção, encaminhe `/api/*` para o backend, removendo o prefixo `/api`.
+Em um servidor de produção, encaminhe `/api/*` para o backend, removendo o prefixo `/api`. Sirva `index.html` para as rotas do frontend, incluindo os acessos diretos em `/diary/*`.
 
 ```sh
 bun run lint

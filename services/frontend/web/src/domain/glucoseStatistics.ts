@@ -100,6 +100,10 @@ function readingsFromFields({ mealPeriod, value, beforeMeal, afterMeal }: Glucos
   return readings;
 }
 
+export function countGlucoseMeasurements(record: GlucoseRecord): number {
+  return (record.readings ?? readingsFromFields(record)).length;
+}
+
 export function glucoseMeasurements(records: GlucoseRecord[]): GlucoseMeasurement[] {
   return records.flatMap((record) =>
     (record.readings ?? readingsFromFields(record)).map((reading) => ({

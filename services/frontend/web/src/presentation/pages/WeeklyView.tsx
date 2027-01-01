@@ -1,176 +1,196 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { AppSettings } from '../../application/settings';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GlucoseRecord } from '../../domain/glucose';
-import {
-  addDays,
-  computePeriodStats,
-  glucoseMeasurements,
-  startOfWeek,
-  toDayKey,
-} from '../../domain/glucoseStatistics';
-import { formatFullDate, formatTime } from '../glucoseFormatter';
-import { PageHeader } from '../components/PageHeader';
-import { ReadingTable } from '../components/ReadingTable';
+import { addDays, countGlucoseMeasurements, glucoseMeasurements, startOfWeek, toDayKey } from '../../domain/glucoseStatistics';
+import { formatFullDate, formatInsulinUnits, formatMonthYear, formatTime, MEAL_META, readingPhase } from '../glucoseFormatter';
+import './WeeklyView.css';
 
-interface WeeklyViewProps {
-  records: GlucoseRecord[];
-  settings: AppSettings;
-}
+const MODES = ['Mês', 'Período', 'Dia'] as const;
+const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+const dateName = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
+const fromKey = (key: string) => new Date(`${key}T00:00:00`);
+const mealContext = { BREAKFAST: 'do café da manhã', LUNCH: 'do almoço', SNACK: 'do lanche', DINNER: 'do jantar' };
 
-const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const WEEKS = 12;
-const DAYS = WEEKS * WEEKDAYS.length;
-const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
-const weekLabel = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
+function usePanelMotion(key: string | number) {
+  const panel = useRef<HTMLDivElement>(null);
+  const pending = useRef<{ height: number; transform: string } | null>(null);
 
-export function WeeklyView({ records, settings }: WeeklyViewProps) {
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [windowEnd, setWindowEnd] = useState(() => startOfWeek(new Date()));
-  const todayKey = toDayKey(new Date());
-  const selectedKey = toDayKey(selectedDate);
-  const windowStart = addDays(windowEnd, -(DAYS - WEEKDAYS.length));
-  const lastDay = addDays(windowEnd, 6);
-  const lastKey = toDayKey(lastDay);
-  const firstKey = toDayKey(windowStart);
-
-  const recordsByDay = useMemo(() => {
-    const days = new Map<string, GlucoseRecord[]>();
-    for (const record of records) {
-      const key = toDayKey(record.createdAt);
-      const day = days.get(key);
-      if (day) day.push(record);
-      else days.set(key, [record]);
-    }
-    return days;
-  }, [records]);
-
-  const weeks = Array.from({ length: WEEKS }, (_, week) =>
-    WEEKDAYS.map((_, day) => {
-      const date = addDays(windowStart, week * 7 + day);
-      const key = toDayKey(date);
-      return { key, date, count: glucoseMeasurements(recordsByDay.get(key) ?? []).length };
-    })
-  );
-  const counts = weeks.flat().map((day) => day.count);
-  const activeDays = counts.filter((count) => count > 0).length;
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  const selectedRecords = [...(recordsByDay.get(selectedKey) ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-  const selectedStats = computePeriodStats(selectedRecords, settings.targetMin, settings.targetMax);
-  const recommendation = selectedRecords.find((record) => record.recommendation?.trim());
-
-  function pickDate(date: Date) {
-    const key = toDayKey(date);
-    setSelectedDate(date);
-    if (key < firstKey || key > lastKey) setWindowEnd(startOfWeek(date));
+  function prepare(transform: string) {
+    if (!panel.current || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    pending.current = { height: panel.current.getBoundingClientRect().height, transform };
   }
 
-  function page(direction: number) {
-    const nextEnd = addDays(windowEnd, direction * DAYS);
-    setWindowEnd(nextEnd);
-    setSelectedDate(addDays(selectedDate, direction * DAYS));
+  useLayoutEffect(() => {
+    const element = panel.current;
+    const start = pending.current;
+    pending.current = null;
+    if (!element || !start || !element.animate) return;
+
+    const animation = element.animate([
+      { height: `${start.height}px`, opacity: 0, transform: start.transform, overflow: 'clip' },
+      { height: `${element.offsetHeight}px`, opacity: 1, transform: 'none', overflow: 'clip' },
+    ], { duration: 310, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+
+    return () => animation.cancel();
+  }, [key]);
+
+  return [panel, prepare] as const;
+}
+
+export function WeeklyView({ records }: { records: GlucoseRecord[] }) {
+  const today = toDayKey(new Date());
+  const [mode, setMode] = useState<(typeof MODES)[number]>('Mês');
+  const [panel, prepareMode] = usePanelMotion(mode);
+  const [selected, setSelected] = useState(today);
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [grid, prepareMonth] = usePanelMotion(month.getTime());
+  const [dayDetails, prepareDay] = usePanelMotion(selected);
+  const [rangeStart, setRangeStart] = useState(() => toDayKey(addDays(new Date(), -6)));
+  const [rangeEnd, setRangeEnd] = useState(today);
+
+  const recordsByDay = useMemo(() => {
+    const grouped = new Map<string, { records: GlucoseRecord[]; count: number }>();
+    for (const record of records) {
+      const key = toDayKey(record.createdAt);
+      const count = countGlucoseMeasurements(record);
+      const day = grouped.get(key);
+      if (day) {
+        day.records.push(record);
+        day.count += count;
+      } else {
+        grouped.set(key, { records: [record], count });
+      }
+    }
+    return grouped;
+  }, [records]);
+
+  const firstCell = startOfWeek(month);
+  const finalDay = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const leadingDays = (month.getDay() + 6) % 7;
+  const calendar = Array.from({ length: Math.ceil((leadingDays + finalDay.getDate()) / 7) * 7 },
+    (_, index) => addDays(firstCell, index));
+  const range = mode === 'Período'
+    ? [...recordsByDay.entries()].filter(([key]) => key >= rangeStart && key <= rangeEnd)
+    : [];
+  const selectedRecords = [...(recordsByDay.get(selected)?.records ?? [])].reverse();
+  const selectedReadings = glucoseMeasurements(selectedRecords);
+
+  function changeMode(next: typeof mode) {
+    if (next === mode) return;
+    prepareMode(MODES.indexOf(next) > MODES.indexOf(mode) ? 'translateX(12px)' : 'translateX(-12px)');
+    setMode(next);
+  }
+
+  function changeMonth(direction: -1 | 1) {
+    prepareMonth(`translateX(${direction * 16}px)`);
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + direction, 1));
+  }
+
+  function selectDay(key: string) {
+    if (!key || key === selected) return;
+    prepareDay('translateY(8px)');
+    setSelected(key);
+    const date = fromKey(key);
+    setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
   }
 
   return (
-    <div className="page-stack history-page">
-      <PageHeader title="Histórico" description="Selecione um dia no mapa para ver suas leituras.">
-        <div className="field-group week-picker">
-          <label htmlFor="week-date">Escolher uma data</label>
-          <input id="week-date" type="date" className="gluco-input" value={selectedKey}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value) pickDate(new Date(`${value}T00:00:00`));
-            }}
-          />
-        </div>
-      </PageHeader>
+    <div className="diary-page history-page">
+      <header className="diary-page-heading">
+        <p className="section-label">Seu calendário de registros</p>
+        <h1>Seu histórico</h1>
+        <p className="heading-description">Explore seus registros por mês, período ou dia.</p>
+      </header>
 
-      <section className="card-surface history-card" aria-labelledby="activity-title">
-        <div className="history-heading">
-          <div>
-            <h2 id="activity-title">Mapa de leituras</h2>
-            <p className="history-range" aria-live="polite">{dateLabel.format(windowStart)} a {dateLabel.format(lastDay)}</p>
-          </div>
-          <div className="week-nav">
-            <button className="icon-nav-btn" aria-label="12 semanas anteriores" type="button" onClick={() => page(-1)}><ChevronLeft aria-hidden="true" size={18} /></button>
-            <button className="btn-secondary small" type="button" onClick={() => {
-              const now = new Date();
-              setWindowEnd(startOfWeek(now));
-              setSelectedDate(now);
-            }}>Hoje</button>
-            <button className="icon-nav-btn" aria-label="12 semanas seguintes" type="button" onClick={() => page(1)}><ChevronRight aria-hidden="true" size={18} /></button>
-          </div>
-        </div>
-
-        <div className="history-totals">
-          <div><strong>{activeDays}</strong><span>Dias com leituras</span></div>
-          <div><strong>{total}</strong><span>Leituras no período</span></div>
-        </div>
-
-        <div className="history-matrix" key={firstKey} aria-label="Frequência de leituras por dia">
-          <div className="history-axis" aria-hidden="true">
-            {WEEKDAYS.map((day) => <span key={day}>{day}</span>)}
-          </div>
-          {weeks.map((week, index) => (
-            <div className="history-week" key={week[0].key}>
-              {week.map(({ key, date, count }) => (
-                <button key={key} type="button"
-                  className={`history-square heat-${Math.min(count, 4)}`}
-                  aria-current={key === todayKey ? 'date' : undefined}
-                  aria-pressed={key === selectedKey}
-                  aria-label={`${formatFullDate(date)} · ${count} ${count === 1 ? 'leitura' : 'leituras'}`}
-                  title={`${dateLabel.format(date)} · ${count} ${count === 1 ? 'leitura' : 'leituras'}`}
-                  onClick={() => setSelectedDate(date)}
-                >
-                  <span aria-hidden="true">{date.getDate()}</span>
-                </button>
-              ))}
-              <span className="history-week-label" aria-hidden="true">{index % 3 === 0 ? weekLabel.format(week[0].date) : ''}</span>
-            </div>
-          ))}
-        </div>
-        <div className="history-legend" aria-label="Leituras por dia">
-          <span>Leituras por dia</span>
-          {[0, 1, 2, 3, 4].map((level) => (
-            <span key={level} className="history-legend-item">
-              <span className={`history-swatch heat-${level}`} aria-hidden="true" />
-              {level === 4 ? '4+' : level}
-            </span>
-          ))}
-        </div>
+      <section data-reveal className="diary-guide history-guide">
+        <div><p className="section-label">Guia do calendário</p><h2>Cada registro conta</h2>
+          <p>A cor de cada dia indica quantos registros você fez. Veja a escala abaixo do calendário.</p></div>
+        <img src="/glucolog/mascot-celebrating.png" alt="" />
       </section>
 
-      <section className="card-surface day-inspector" aria-labelledby="week-readings-title">
-        <div className="history-day-summary" key={selectedKey}>
-          <p className="history-day-label">{selectedKey === todayKey ? 'Hoje' : 'Dia selecionado'}</p>
-          <h2 id="week-readings-title" aria-live="polite">{formatFullDate(selectedDate)}</h2>
-          {selectedStats.count > 0 && (
-            <div className="history-day-metrics">
-              <span><strong>{selectedStats.count}</strong> {selectedStats.count === 1 ? 'leitura' : 'leituras'}</span>
-              <span><strong>{selectedStats.average} mg/dL</strong> de média</span>
-              <span><strong>{selectedStats.inRangePercent}%</strong> na faixa</span>
-            </div>
-          )}
-        </div>
-        <div className="history-recommendation" aria-live="polite">
-          <img key={selectedKey + '-mascot'} className="history-mascot" src={`${import.meta.env.BASE_URL}mascots/4.png`} width="56" height="56" alt="" />
-          <div className="history-speech" key={selectedKey}>
-            <div className="history-speech-heading">
-              <h3>Sugestão da IA</h3>
-              {recommendation && <time dateTime={recommendation.createdAt}>{formatTime(recommendation.createdAt)}</time>}
-            </div>
-            <p>{recommendation?.recommendation?.trim() || 'Sem sugestão da IA para este dia.'}</p>
+      <div className="history-grid">
+        <section data-reveal className="diary-card history-calendar" aria-label="Calendário de registros">
+          <div className="calendar-modes" role="group" aria-label="Visualização do histórico">
+            <span
+              aria-hidden
+              className="calendar-mode-pill"
+              style={{ transform: `translateX(calc(${MODES.indexOf(mode)} * (100% + var(--mode-gap))))` }}
+            />
+            {MODES.map((item) => <button key={item} type="button" aria-pressed={mode === item} onClick={() => changeMode(item)}>{item}</button>)}
           </div>
-        </div>
-        {selectedRecords.length === 0 ? (
-          <p className="empty-state">Nenhum registro neste dia.</p>
-        ) : (
-          <ReadingTable records={selectedRecords} labelledBy="week-readings-title" range={settings}
-            featuredRecommendationId={recommendation?.id} />
-        )}
-      </section>
+          <div ref={panel} className="history-mode-panel">
+            {mode === 'Mês' && (
+              <>
+                <header className="calendar-heading">
+                  <h2 aria-live="polite">{formatMonthYear(month)}</h2>
+                  <div>
+                    <button className="icon-button outlined" type="button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><img src="/glucolog/previous.svg" alt="" /></button>
+                    <button className="icon-button outlined" type="button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><img src="/glucolog/next.svg" alt="" /></button>
+                  </div>
+                </header>
+                <div ref={grid} className="calendar-grid">
+                  {WEEKDAYS.map((day) => <span className="calendar-weekday" key={day} title={day}>{day[0]}</span>)}
+                  {calendar.map((date) => {
+                    const key = toDayKey(date);
+                    if (date.getMonth() !== month.getMonth()) return <span className="calendar-blank" key={key} aria-hidden="true">·</span>;
+                    const count = recordsByDay.get(key)?.count ?? 0;
+                    return (
+                      <button className="calendar-day" type="button" key={key} data-intensity={Math.min(count, 4)}
+                        aria-current={key === today ? 'date' : undefined} aria-pressed={key === selected}
+                        aria-label={`${formatFullDate(date)}, ${count} ${count === 1 ? 'registro' : 'registros'}`}
+                        onClick={() => selectDay(key)}>{date.getDate()}</button>
+                    );
+                  })}
+                </div>
+                <div className="calendar-legend"><span>0</span>{[0, 1, 2, 3, 4].map((level) => <i aria-hidden="true" key={level} data-intensity={level} />)}<span>4+ registros</span></div>
+              </>
+            )}
+            {mode === 'Dia' && (
+              <div className="field-group history-fields"><label htmlFor="history-day">Escolher uma data</label>
+                <input className="gluco-input" type="date" id="history-day" value={selected} onChange={(event) => selectDay(event.target.value)} /></div>
+            )}
+            {mode === 'Período' && (
+              <>
+                <div className="history-fields history-range">
+                  <div className="field-group"><label htmlFor="history-start">De</label><input className="gluco-input" type="date" id="history-start" value={rangeStart} max={rangeEnd} onChange={(event) => { if (event.target.value) setRangeStart(event.target.value); }} /></div>
+                  <div className="field-group"><label htmlFor="history-end">Até</label><input className="gluco-input" type="date" id="history-end" value={rangeEnd} min={rangeStart} onChange={(event) => { if (event.target.value) setRangeEnd(event.target.value); }} /></div>
+                </div>
+                {range.length ? <ul className="history-range-list">{range.map(([key, day]) => (
+                  <li key={key}><button type="button" aria-pressed={selected === key} onClick={() => selectDay(key)}>
+                    <span>{dateName.format(fromKey(key))}</span><strong>{day.count}</strong>
+                  </button></li>
+                ))}</ul> : <p className="muted">Nenhum registro neste período.</p>}
+              </>
+            )}
+          </div>
+        </section>
+
+        <section data-reveal className="diary-card history-selected" aria-labelledby="history-selected-date">
+          <p className="section-label">Dia selecionado</p>
+          <div ref={dayDetails} className="history-day-details">
+            <h2 id="history-selected-date" aria-live="polite">{dateName.format(fromKey(selected))}</h2>
+            {selectedReadings.length > 0 ? <ul className="history-readings">{selectedReadings.map((reading) => {
+              const phase = readingPhase(reading.mealPeriod);
+              const context = reading.meal && (phase ? `${phase} ${mealContext[reading.meal]}` : MEAL_META[reading.meal].label);
+              return <li key={reading.id}><span><time dateTime={reading.createdAt}>{formatTime(reading.createdAt)}</time>{context && ` · ${context}`}</span><strong>{reading.value} mg/dL</strong></li>;
+            })}</ul> : <p className="muted">Nenhuma medição neste dia.</p>}
+            {selectedRecords.some((record) => record.note || record.message || record.recommendation || record.insulinUnits != null) && (
+              <details className="history-details">
+                <summary>Notas e detalhes</summary>
+                <ul>{selectedRecords.map((record) => {
+                  const note = record.note || record.message;
+                  const meal = record.mealPeriod && MEAL_META[record.mealPeriod].label;
+                  if (!note && !record.recommendation && record.insulinUnits == null) return null;
+                  return <li key={record.id}>
+                    <strong>{meal || formatTime(record.createdAt)}</strong>
+                    {note && <p>{note}</p>}{record.recommendation && <p>{record.recommendation}</p>}
+                    {record.insulinUnits != null && <p>Insulina · {formatInsulinUnits(record.insulinUnits)}</p>}
+                  </li>;
+                })}</ul>
+              </details>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

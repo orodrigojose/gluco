@@ -151,7 +151,7 @@ export function AddReadingModal({ onClose, onSubmit }: AddReadingModalProps) {
 
         <div className="field-group">
           <label htmlFor="glucose-note">Observação (opcional)</label>
-          <input id="glucose-note" name="note" type="text" className="gluco-input" />
+          <input id="glucose-note" name="note" type="text" className="gluco-input" maxLength={255} />
         </div>
 
         {error && <p className="gluco-error-box" role="alert">{error}</p>}

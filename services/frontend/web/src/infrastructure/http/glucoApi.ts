@@ -10,14 +10,13 @@ interface ApiResponse<T> {
 }
 
 interface ApiFetchOptions extends RequestInit {
-  onResponse?: () => void;
   onUnauthorized?: () => void;
 }
 
 async function apiFetch<T>(
   settings: ApiConnection,
   path: string,
-  { onResponse, onUnauthorized, ...options }: ApiFetchOptions = {},
+  { onUnauthorized, ...options }: ApiFetchOptions = {},
 ): Promise<T> {
   const base = settings.apiBaseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
@@ -47,15 +46,14 @@ async function apiFetch<T>(
     throw new Error(errMsg);
   }
 
-  onResponse?.();
   return res.json() as Promise<T>;
 }
 
 export function createGlucoseRepository(onUnauthorized: () => void): GlucoseRepository {
   return {
-    async getAll(settings, { signal, onResponse } = {}) {
+    async getAll(settings, { signal } = {}) {
       const resp = await apiFetch<ApiResponse<GlucoseRecord[]>>(
-        settings, '/v1/glico/', { signal, onResponse, onUnauthorized },
+        settings, '/v1/glico/', { signal, onUnauthorized },
       );
       if (!resp.success || !Array.isArray(resp.data)) {
         throw new Error(resp.message || 'A API retornou uma lista de leituras inválida.');

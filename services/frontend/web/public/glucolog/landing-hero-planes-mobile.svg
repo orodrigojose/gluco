@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="350" height="377" viewBox="0 0 350 377" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Planos de cor em diagonal" clip-path="url(#clip0_0_52)">
+<path id="Vector" d="M0 275.21L350 135.72V377H0V275.21Z" fill="#315DCE"/>
+<path id="Vector_2" d="M0 331.76L350 237.51V377H0V331.76Z" fill="#224DBF"/>
+<g id="Vector_3" opacity="0.66">
+<path d="M0 275.21L350 135.72ZM0 331.76L350 237.51Z" fill="black"/>
+<path d="M0 275.21L350 135.72M0 331.76L350 237.51" stroke="#7396ED"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_52">
+<rect width="350" height="377" fill="white"/>
+</clipPath>
+</defs>
+</svg>

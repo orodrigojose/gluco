@@ -11,7 +11,6 @@ export interface CreateGlucosePayload extends MealMeasurements {
 
 export interface ReadingsRequest {
   signal?: AbortSignal;
-  onResponse?: () => void;
 }
 
 export interface GlucoseRepository {

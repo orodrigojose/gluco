@@ -1,675 +1,202 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import type { AppSettings } from '../../application/settings';
-import type { GlucoseRecord } from '../../domain/glucose';
-import {
-  ALL_MEAL_PERIODS,
-  ALL_SOURCES,
-  addDays,
-  averageGlucoseForMeal,
-  summarizeGlucoseMeasurements,
-  glucoseMeasurements,
-  toDayKey,
-} from '../../domain/glucoseStatistics';
-import {
-  MEAL_META,
-  SOURCE_META,
-  computeDiabetesTrend,
-  formatFullDate,
-  formatTime,
-  readingPhase,
-} from '../glucoseFormatter';
-import { PlatformIcon, TrendIcon } from '../components/Icons';
-import { PageHeader } from '../components/PageHeader';
+import { MetricNumber } from '../components/MetricNumber';
+import { useMemo, useRef, useState } from 'react';
+import type { GlucoseMeasurement, GlucoseRecord } from '../../domain/glucose';
+import { addDays, glucoseMeasurements, toDayKey } from '../../domain/glucoseStatistics';
+import { useMetricsAppearance } from '../hooks/useMetricsAppearance';
+import { formatTime, readingPhase } from '../glucoseFormatter';
+import './MetricsView.css';
 
-gsap.registerPlugin(useGSAP);
+const dayMonth = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
+const shortDayMonth = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
+const intervalFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const average = (values: number[]) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
 
-type MetricsPeriod = 'daily' | 'weekly' | 'monthly';
-
-interface MetricsViewProps {
-  records: GlucoseRecord[];
-  settings: AppSettings;
+interface DayPoint {
+  date: Date;
+  average: number | null;
 }
 
-interface ChartPoint {
-  label: string;
-  value: number | null;
-  count: number;
-  detail?: string;
-}
+function GlucoseChart({ days }: { days: DayPoint[] }) {
+  const [focused, setFocused] = useState<number | null>(null);
+  const values = days.flatMap((day) => day.average == null ? [] : [day.average]);
+  if (!values.length) return <p className="chart-empty muted">Nenhuma medição neste período.</p>;
 
-export const MetricsView: React.FC<MetricsViewProps> = ({
-  records,
-  settings,
-}) => {
-  const [period, setPeriod] = useState<MetricsPeriod>('weekly');
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const chartRef = useRef<HTMLDivElement>(null);
-  const [chartWidth, setChartWidth] = useState(780);
-
-  useEffect(() => {
-    const container = chartRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width > 0) setChartWidth(Math.floor(entry.contentRect.width));
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-
-  const { currentRecords, previousRecords, chartPoints, periodLabel, prevLabel } =
-    useMemo(() => {
-      const measurements = glucoseMeasurements(records);
-      const now = new Date();
-      const todayStart = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate()
-      );
-
-      const tomorrowStart = addDays(todayStart, 1);
-
-      if (period === 'daily') {
-        const yesterdayStart = new Date(todayStart);
-        yesterdayStart.setDate(todayStart.getDate() - 1);
-
-        const todayKey = toDayKey(todayStart);
-        const yesterdayKey = toDayKey(yesterdayStart);
-
-        const curr = measurements
-          .filter((r) => toDayKey(r.createdAt) === todayKey)
-          .sort(
-            (a, b) =>
-              new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-          );
-        const prev = measurements.filter((r) => toDayKey(r.createdAt) === yesterdayKey);
-
-        const pts: ChartPoint[] = curr.map((r) => ({
-          label: formatTime(r.createdAt),
-          value: r.value,
-          count: 1,
-          detail: r.meal ? [MEAL_META[r.meal].label, readingPhase(r.mealPeriod)].filter(Boolean).join(' · ') : undefined,
-        }));
-
-        return {
-          currentRecords: curr,
-          previousRecords: prev,
-          chartPoints: pts,
-          periodLabel: 'Hoje',
-          prevLabel: 'dia anterior',
-        };
-      }
-
-      if (period === 'weekly') {
-        const currStart = new Date(todayStart);
-        currStart.setDate(todayStart.getDate() - 6);
-        const prevStart = new Date(currStart);
-        prevStart.setDate(currStart.getDate() - 7);
-
-        const curr = measurements.filter(
-          (r) => {
-          const date = new Date(r.createdAt);
-          return date >= currStart && date < tomorrowStart;
-        }
-        );
-        const prev = measurements.filter((r) => {
-          const t = new Date(r.createdAt).getTime();
-          return t >= prevStart.getTime() && t < currStart.getTime();
-        });
-
-        const pts: ChartPoint[] = [];
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date(todayStart);
-          d.setDate(todayStart.getDate() - i);
-          const key = toDayKey(d);
-          const dayRecs = curr.filter((r) => toDayKey(r.createdAt) === key);
-          const dayLabel = new Intl.DateTimeFormat('pt-BR', {
-            weekday: 'short',
-          })
-            .format(d)
-            .replace('.', '');
-          if (dayRecs.length === 0) {
-            pts.push({ label: dayLabel, value: null, count: 0 });
-          } else {
-            const vals = dayRecs.map((x) => x.value);
-            pts.push({
-              label: dayLabel,
-              value: Math.max(...vals),
-              count: dayRecs.length,
-            });
-          }
-        }
-
-        return {
-          currentRecords: curr,
-          previousRecords: prev,
-          chartPoints: pts,
-          periodLabel: 'Últimos 7 dias',
-          prevLabel: '7 dias anteriores',
-        };
-      }
-
-      const currStart = new Date(todayStart);
-      currStart.setDate(todayStart.getDate() - 29);
-      const prevStart = new Date(currStart);
-      prevStart.setDate(currStart.getDate() - 30);
-
-      const curr = measurements.filter(
-        (r) => {
-          const date = new Date(r.createdAt);
-          return date >= currStart && date < tomorrowStart;
-        }
-      );
-      const prev = measurements.filter((r) => {
-        const t = new Date(r.createdAt).getTime();
-        return t >= prevStart.getTime() && t < currStart.getTime();
-      });
-
-      const pts: ChartPoint[] = [];
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(todayStart);
-        d.setDate(todayStart.getDate() - i);
-        const key = toDayKey(d);
-        const dayRecs = curr.filter((r) => toDayKey(r.createdAt) === key);
-        const label = `${d.getDate()}/${d.getMonth() + 1}`;
-        if (dayRecs.length === 0) {
-          pts.push({ label, value: null, count: 0 });
-        } else {
-          const vals = dayRecs.map((x) => x.value);
-          pts.push({
-            label,
-            value: Math.max(...vals),
-            count: dayRecs.length,
-          });
-        }
-      }
-
-      return {
-        currentRecords: curr,
-        previousRecords: prev,
-        chartPoints: pts,
-        periodLabel: 'Últimos 30 dias',
-        prevLabel: '30 dias anteriores',
-      };
-    }, [records, period]);
-
-  const currentStats = useMemo(
-    () =>
-      summarizeGlucoseMeasurements(currentRecords, settings.targetMin, settings.targetMax),
-    [currentRecords, settings.targetMin, settings.targetMax]
-  );
-
-  const previousStats = useMemo(
-    () =>
-      summarizeGlucoseMeasurements(
-        previousRecords,
-        settings.targetMin,
-        settings.targetMax
-      ),
-    [previousRecords, settings.targetMin, settings.targetMax]
-  );
-
-  const trend = useMemo(
-    () =>
-      computeDiabetesTrend(
-        currentStats,
-        previousStats,
-        settings.targetMax,
-        prevLabel
-      ),
-    [currentStats, previousStats, settings.targetMax, prevLabel]
-  );
-
-  const W = chartWidth;
-  const H = W < 420 ? 220 : 260;
-  const PAD_L = 46;
-  const PAD_R = 23;
-  const PAD_T = 20;
-  const PAD_B = 34;
-  const plotW = W - PAD_L - PAD_R;
-  const plotH = H - PAD_T - PAD_B;
-  const labelCount = Math.min(chartPoints.length, Math.max(2, Math.floor(plotW / 48) + 1));
-  const labelIndices = new Set(
-    Array.from({ length: labelCount }, (_, index) =>
-      Math.round(index * (chartPoints.length - 1) / Math.max(1, labelCount - 1))
-    )
-  );
-
-
-  const validValues = chartPoints
-    .map((p) => p.value)
-    .filter((v): v is number => v !== null);
-  const yMin = Math.min(50, settings.targetMin - 15, ...validValues);
-  const yMax = Math.max(240, settings.targetMax + 40, ...validValues);
-
-  const toY = (val: number) =>
-    PAD_T + ((yMax - val) / Math.max(1, yMax - yMin)) * plotH;
-  const toX = (idx: number) =>
-    chartPoints.length <= 1
-      ? PAD_L + plotW / 2
-      : PAD_L + (idx / (chartPoints.length - 1)) * plotW;
-
-  const targetTopY = toY(settings.targetMax);
-  const targetBottomY = toY(settings.targetMin);
-
-  const lineCoords = chartPoints
-    .map((p, idx) =>
-      p.value !== null ? { idx, x: toX(idx), y: toY(p.value), point: p } : null
-    )
-    .filter((x): x is NonNullable<typeof x> => x !== null);
-
-  const polylinePoints = lineCoords.map((c) => `${c.x},${c.y}`).join(' ');
-  useGSAP(
-    () => {
-      const motion = gsap.matchMedia();
-      motion.add('(prefers-reduced-motion: no-preference)', () => {
-        const line = chartRef.current?.querySelector<SVGPolylineElement>(
-          '[data-draw-chart]'
-        );
-        if (!line) return;
-        const length = line.getTotalLength();
-        gsap.set(line, { strokeDasharray: length, strokeDashoffset: length });
-        gsap.to(line, {
-          strokeDashoffset: 0,
-          duration: 0.24,
-          ease: 'power2.out',
-        });
-      });
-      return () => motion.revert();
-    },
-    { scope: chartRef, dependencies: [chartPoints], revertOnUpdate: true }
-  );
-  const totalCount = Math.max(1, currentStats.count);
-  const pctHypo = Math.round((currentStats.hypoCount / totalCount) * 100);
-  const pctNormal = Math.round((currentStats.normalCount / totalCount) * 100);
-  const pctElevated = Math.round((currentStats.elevatedCount / totalCount) * 100);
-  const pctHigh = Math.round((currentStats.highCount / totalCount) * 100);
-
-  const aboveTarget = currentRecords
-    .filter((record) => record.value > settings.targetMax)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const hasReadingsWithoutPhase = currentRecords.some((record) => record.meal && !readingPhase(record.mealPeriod));
-
-  const trendColor =
-    trend.tone === 'danger'
-      ? 'var(--status-high)'
-      : trend.tone === 'success'
-        ? 'var(--status-target)'
-        : 'var(--brand-ink)';
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const floor = Math.min(80, Math.floor(min / 10) * 10);
+  const ceiling = Math.max(150, Math.ceil(max / 10) * 10);
+  const width = 600;
+  const left = 42;
+  const right = 18;
+  const top = 14;
+  const bottom = 155;
+  const x = (index: number) => left + (width - left - right) * index / Math.max(1, days.length - 1);
+  const y = (value: number) => bottom - (bottom - top) * (value - floor) / (ceiling - floor);
+  const last = days.findLastIndex((day) => day.average != null);
+  const segments: { x: number; y: number }[][] = [];
+  let segment: (typeof segments)[number] | undefined;
+  days.forEach((day, index) => {
+    if (day.average == null) {
+      segment = undefined;
+      return;
+    }
+    if (!segment) {
+      segment = [];
+      segments.push(segment);
+    }
+    segment.push({ x: x(index), y: y(day.average) });
+  });
 
   return (
-    <div className="page-stack">
-      <PageHeader title="Métricas de glicemia" description="Acompanhe as maiores leituras e os registros acima da meta.">
-        <div className="segmented-control" role="group" aria-label="Período das métricas">
-          <button
-            type="button"
-            className={period === 'daily' ? 'active' : ''}
-            aria-pressed={period === 'daily'}
-            onClick={() => {
-              setPeriod('daily');
-              setHoveredIdx(null);
-            }}
-          >
-            Diário
-          </button>
-          <button
-            type="button"
-            className={period === 'weekly' ? 'active' : ''}
-            aria-pressed={period === 'weekly'}
-            onClick={() => {
-              setPeriod('weekly');
-              setHoveredIdx(null);
-            }}
-          >
-            Semanal
-          </button>
-          <button
-            type="button"
-            className={period === 'monthly' ? 'active' : ''}
-            aria-pressed={period === 'monthly'}
-            onClick={() => {
-              setPeriod('monthly');
-              setHoveredIdx(null);
-            }}
-          >
-            Mensal
-          </button>
-        </div>
-      </PageHeader>
+    <>
+      <div className="metrics-plot" data-metric-motion>
+        <svg viewBox={`0 0 ${width} 190`} role="group" aria-label="Gráfico de médias diárias em mg/dL">
+          {[ceiling, Math.round((floor + ceiling) / 2), floor].map((tick) => (
+            <g key={tick}>
+              <text x="0" y={y(tick) + 4}>{tick}</text>
+              <line x1={left} x2={width - right} y1={y(tick)} y2={y(tick)} className="plot-gridline" />
+            </g>
+          ))}
+          <g className="plot-series">
+            {segments.map((points) => {
+              if (points.length < 2) return null;
+              const first = points[0];
+              const lastPoint = points[points.length - 1];
+              const line = points.map(({ x, y }) => `${x},${y}`).join(' ');
+              const area = `${first.x},${bottom} ${line} ${lastPoint.x},${bottom}`;
 
-      {/* Diabetes Trend Alert Banner */}
-      <div className={`trend-banner ${trend.tone}`}>
-        <div className="trend-icon-box" style={{ color: trendColor }}>
-          <TrendIcon direction={trend.direction} />
-        </div>
-        <div className="trend-text">
-          <strong>{trend.title}</strong>
-          <p>{trend.description}</p>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="kpi-grid-4">
-        <div className="kpi-card">
-          <span className="kpi-label">Média Glicêmica</span>
-          <strong className="kpi-val cobalt">
-            {currentStats.count > 0 ? `${currentStats.average}` : '--'}
-          </strong>
-          <span className="kpi-sub">mg/dL</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Leituras na faixa</span>
-          <strong className="kpi-val green">
-            {currentStats.count > 0 ? `${currentStats.inRangePercent}%` : '--'}
-          </strong>
-          <span className="kpi-sub">
-            Meta {settings.targetMin}–{settings.targetMax}
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Mínima / Máxima</span>
-          <strong className="kpi-val">
-            {currentStats.count > 0
-              ? `${currentStats.min} / ${currentStats.max}`
-              : '--'}
-          </strong>
-          <span className="kpi-sub">{currentStats.count} leituras</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Leituras acima da meta</span>
-          <strong className="kpi-val orange">{aboveTarget.length}</strong>
-          <span className="kpi-sub">Acima de {settings.targetMax} mg/dL</span>
-        </div>
-      </div>
-
-      {/* Trend Line Chart */}
-      <section className="card-surface">
-        <div className="section-header">
-          <div>
-            <h2 id="glucose-chart-title">{period === 'daily' ? 'Leituras de hoje' : `Máximas diárias · ${periodLabel}`}</h2>
-            <p className="section-sub" id="glucose-chart-description">
-              A faixa destacada marca a meta ({settings.targetMin}–{settings.targetMax} mg/dL). Use Tab para explorar os pontos.
-            </p>
-          </div>
-          {hoveredIdx !== null && chartPoints[hoveredIdx]?.value != null && (
-            <div className="chart-hover-badge" role="status" aria-live="polite">
-              {chartPoints[hoveredIdx].label}:{' '}
-              <strong>{chartPoints[hoveredIdx].value} mg/dL</strong>
-              {chartPoints[hoveredIdx].detail && <span> · {chartPoints[hoveredIdx].detail}</span>}
-            </div>
-          )}
-        </div>
-
-        <div className="svg-chart-wrap" ref={chartRef}>
-          {lineCoords.length === 0 ? (
-            <p className="empty-state">Nenhuma leitura neste período.</p>
-          ) : (
-            <svg
-              viewBox={`0 0 ${W} ${H}`}
-              className="svg-chart"
-              role="group"
-              aria-labelledby="glucose-chart-title"
-              aria-describedby="glucose-chart-description"
-            >
-              <rect
-                x={PAD_L}
-                y={targetTopY}
-                width={plotW}
-                height={Math.max(4, targetBottomY - targetTopY)}
-                fill="var(--status-target-bg)"
-                opacity="0.82"
-                rx="4"
-              />
-
-              {Array.from(new Set([settings.targetMin, settings.targetMax, 250])).map((val) => {
-                if (val < yMin || val > yMax) return null;
-                const y = toY(val);
-                return (
-                  <g key={val}>
-                    <line
-                      x1={PAD_L}
-                      y1={y}
-                      x2={W - PAD_R}
-                      y2={y}
-                      stroke="var(--border)"
-                      strokeDasharray="4 4"
-                    />
-                    <text
-                      x={PAD_L - 8}
-                      y={y + 4}
-                      textAnchor="end"
-                      fontSize="11"
-                      fill="var(--text-muted)"
-                      fontWeight="700"
-                    >
-                      {val}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {lineCoords.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="var(--blue-600)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={polylinePoints}
-                  data-draw-chart
-                />
-              )}
-
-              {lineCoords.map((c) => {
-                const isOver = (c.point.value ?? 0) > settings.targetMax;
-                const isLow = (c.point.value ?? 0) < settings.targetMin;
-                const dotColor = isOver
-                  ? 'var(--status-high)'
-                  : isLow
-                    ? 'var(--status-low)'
-                    : 'var(--status-target)';
-                const isHovered = hoveredIdx === c.idx;
-                const statusLabel = isOver
-                  ? 'acima da meta'
-                  : isLow
-                    ? 'abaixo da meta'
-                    : 'na meta';
-                return (
-                  <g
-                    key={c.idx}
-                    role="img"
-                    tabIndex={0}
-                    aria-label={`${c.point.label}${c.point.detail ? ` · ${c.point.detail}` : ''}: ${c.point.value ?? 0} mg/dL, ${statusLabel}, ${c.point.count} ${c.point.count === 1 ? 'leitura' : 'leituras'}`}
-                    onMouseEnter={() => setHoveredIdx(c.idx)}
-                    onMouseLeave={() => setHoveredIdx(null)}
-                    onFocus={() => setHoveredIdx(c.idx)}
-                    onBlur={() => setHoveredIdx(null)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    {isOver ? (
-                      <path
-                        d={`M ${c.x} ${c.y - (isHovered ? 8 : 6)} L ${c.x + (isHovered ? 8 : 6)} ${c.y} L ${c.x} ${c.y + (isHovered ? 8 : 6)} L ${c.x - (isHovered ? 8 : 6)} ${c.y} Z`}
-                        fill={dotColor}
-                        stroke="var(--surface)"
-                        strokeWidth="2.5"
-                      />
-                    ) : isLow ? (
-                      <path
-                        d={`M ${c.x} ${c.y + (isHovered ? 8 : 6)} L ${c.x - (isHovered ? 8 : 6)} ${c.y - (isHovered ? 6 : 5)} L ${c.x + (isHovered ? 8 : 6)} ${c.y - (isHovered ? 6 : 5)} Z`}
-                        fill={dotColor}
-                        stroke="var(--surface)"
-                        strokeWidth="2.5"
-                      />
-                    ) : (
-                      <circle
-                        cx={c.x}
-                        cy={c.y}
-                        r={isHovered ? 7 : 5}
-                        fill={dotColor}
-                        stroke="var(--surface)"
-                        strokeWidth="2.5"
-                      />
-                    )}
-                  </g>
-                );
-              })}
-
-              {chartPoints.map((p, idx) => {
-                if (!labelIndices.has(idx)) return null;
-                return (
-                  <text
-                    key={idx}
-                    x={toX(idx)}
-                    y={H - 8}
-                    textAnchor="middle"
-                    fontSize="11"
-                    fill="var(--text-muted)"
-                    fontWeight="700"
-                  >
-                    {p.label}
-                  </text>
-                );
-              })}
-            </svg>
-          )}
-        </div>
-      </section>
-
-      <section className="card-surface" aria-labelledby="meal-averages-title">
-        <h2 id="meal-averages-title">Média por refeição (mg/dL)</h2>
-        <table className="reading-table meal-table" aria-labelledby="meal-averages-title">
-          <thead>
-            <tr>
-              <th scope="col">Refeição</th>
-              <th scope="col">Antes</th>
-              <th scope="col">Depois</th>
-              {hasReadingsWithoutPhase && <th scope="col">Avulsa</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {ALL_MEAL_PERIODS.map((meal) => (
-              <tr key={meal}>
-                <th scope="row">{MEAL_META[meal].label}</th>
-                <td>{averageGlucoseForMeal(currentRecords, `${meal}_BEFORE`) ?? '—'}</td>
-                <td>{averageGlucoseForMeal(currentRecords, `${meal}_AFTER`) ?? '—'}</td>
-                {hasReadingsWithoutPhase && <td>{averageGlucoseForMeal(currentRecords, meal) ?? '—'}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {/* Time In Range + Breakdown Grid */}
-      <div className="metrics-two-col">
-        <section className="card-surface">
-          <h2>Distribuição das leituras</h2>
-          <p className="section-sub">
-            Proporção de leituras por faixa clínica
-          </p>
-
-          {currentStats.count === 0 ? (
-            <p className="empty-state">Nenhuma leitura neste período.</p>
-          ) : (
-            <>
-              <div className="tir-bar">
-                {pctHypo > 0 && (
-                  <div
-                    className="tir-seg hypo"
-                    style={{ width: `${pctHypo}%` }}
-                    title={`Hipoglicemia: ${pctHypo}%`}
-                  />
-                )}
-                {pctNormal > 0 && (
-                  <div
-                    className="tir-seg normal"
-                    style={{ width: `${pctNormal}%` }}
-                    title={`Na Faixa: ${pctNormal}%`}
-                  />
-                )}
-                {pctElevated > 0 && (
-                  <div
-                    className="tir-seg elevated"
-                    style={{ width: `${pctElevated}%` }}
-                    title={`Elevada: ${pctElevated}%`}
-                  />
-                )}
-                {pctHigh > 0 && (
-                  <div
-                    className="tir-seg high"
-                    style={{ width: `${pctHigh}%` }}
-                    title={`Hiperglicemia: ${pctHigh}%`}
-                  />
-                )}
-              </div>
-
-              <div className="tir-legend-list">
-                <div className="tir-legend-row">
-                  <span className="dot normal" />
-                  <span>Na Faixa ({settings.targetMin}–{settings.targetMax})</span>
-                  <strong>{pctNormal}% ({currentStats.normalCount})</strong>
-                </div>
-                <div className="tir-legend-row">
-                  <span className="dot elevated" />
-                  <span>Elevada ({settings.targetMax + 1}–250)</span>
-                  <strong>{pctElevated}% ({currentStats.elevatedCount})</strong>
-                </div>
-                <div className="tir-legend-row">
-                  <span className="dot high" />
-                  <span>Hiperglicemia (&gt; 250)</span>
-                  <strong>{pctHigh}% ({currentStats.highCount})</strong>
-                </div>
-                <div className="tir-legend-row">
-                  <span className="dot hypo" />
-                  <span>Hipoglicemia (&lt; {settings.targetMin})</span>
-                  <strong>{pctHypo}% ({currentStats.hypoCount})</strong>
-                </div>
-              </div>
-            </>
-          )}
-        </section>
-
-        <section className="card-surface">
-          <h2>Leituras acima da meta</h2>
-          <p className="section-sub">Registros superiores a {settings.targetMax} mg/dL no período.</p>
-          {aboveTarget.length === 0 ? (
-            <p className="empty-state">
-              {currentRecords.length ? 'Nenhuma leitura acima da meta.' : 'Sem leituras neste período.'}
-            </p>
-          ) : (
-            <ul className="peak-list">
-              {aboveTarget.map((record) => (
-                <li key={record.id}>
-                  <strong>{record.value} mg/dL</strong>
-                  <span>{formatFullDate(record.createdAt)} às {formatTime(record.createdAt)}</span>
-                  {record.meal && <span>
-                    {MEAL_META[record.meal].label} · {readingPhase(record.mealPeriod) ?? 'Avulsa'}
-                  </span>}
-                  <span>{record.source ? SOURCE_META[record.source].label : 'Origem não informada'}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h2>Canais de registro</h2>
-          <div className="channel-pills-row">
-            {ALL_SOURCES.map((src) => {
-              const count = currentRecords.filter((r) => r.source === src).length;
-              const meta = SOURCE_META[src];
               return (
-                <div
-                  key={src}
-                  className="channel-mini-pill"
-                >
-                  <PlatformIcon source={src} />
-                  <span>
-                    {meta.label}: <strong>{count}</strong>
-                  </span>
-                </div>
+                <g key={first.x}>
+                  <polygon points={area} className="plot-area" />
+                  <polyline points={line} className="plot-line" />
+                </g>
               );
             })}
-          </div>
+          </g>
+          {days.map(({ date, average: value }, index) => (
+            <g key={toDayKey(date)}>
+              {value != null && (
+                <g tabIndex={0} role="img" aria-label={`${dayMonth.format(date)}, ${value} mg/dL`}
+                  onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}
+                  onPointerEnter={() => setFocused(index)} onPointerLeave={() => setFocused(null)}>
+                  <circle cx={x(index)} cy={y(value)} r="10" fill="transparent" />
+                  <circle cx={x(index)} cy={y(value)} r={index === last || index === focused ? 5.5 : 3.5}
+                    className={index === last || index === focused ? 'plot-dot plot-dot-current' : 'plot-dot'} />
+                </g>
+              )}
+              {(days.length <= 7 || index % Math.ceil(days.length / 7) === 0 || index === days.length - 1) &&
+                <text x={x(index)} y="177" textAnchor="middle" className={index === days.length - 1 ? 'plot-today' : undefined}>{date.getDate()}</text>}
+            </g>
+          ))}
+        </svg>
+        {focused != null && days[focused]?.average != null && <output className="chart-tooltip">{dayMonth.format(days[focused].date)} · {days[focused].average} mg/dL</output>}
+      </div>
+      <dl className="chart-extremes">
+        <div><dt>Menor média diária</dt><dd><MetricNumber value={min} /> mg/dL</dd></div><div><dt>Maior média diária</dt><dd><MetricNumber value={max} /> mg/dL</dd></div>
+      </dl>
+    </>
+  );
+}
+
+function PhaseAverage({ label, readings, scale }: { label: string; readings: GlucoseMeasurement[]; scale: number }) {
+  const value = average(readings.map((reading) => reading.value));
+  return (
+    <div className="phase-average">
+      <div><span>{label}</span><strong>{value == null ? 'Sem registro' : <><MetricNumber value={value} /> mg/dL</>}</strong></div>
+      <div className="phase-track" aria-hidden="true"><span style={{ inlineSize: `${(value ?? 0) / scale * 100}%` }} /></div>
+    </div>
+  );
+}
+
+function indexMeasurements(records: GlucoseRecord[]) {
+  const byDay = new Map<string, GlucoseMeasurement[]>();
+  let latest: GlucoseMeasurement | undefined;
+
+  for (const record of records) {
+    const readings = glucoseMeasurements([record]);
+    if (readings.length === 0) continue;
+    latest ??= readings.at(-1);
+
+    const key = toDayKey(record.createdAt);
+    const day = byDay.get(key);
+    if (day) day.push(...readings);
+    else byDay.set(key, readings);
+  }
+
+  return { byDay, latest };
+}
+
+export function MetricsView({ records }: { records: GlucoseRecord[] }) {
+  const [{ period, direction }, setRange] = useState({ period: 7, direction: 0 });
+
+  function changePeriod(next: number) {
+    if (next === period) return;
+    setRange({ period: next, direction: Math.sign(next - period) });
+  }
+
+  const content = useRef<HTMLDivElement>(null);
+  useMetricsAppearance(content, period, records);
+  const today = new Date();
+  const todayKey = toDayKey(today);
+  const start = addDays(today, 1 - period);
+  const { byDay, latest } = useMemo(() => indexMeasurements(records), [records]);
+
+  const todayReadings = byDay.get(todayKey) ?? [];
+  const days = Array.from({ length: period }, (_, index) => {
+    const date = addDays(start, index);
+    return { date, average: average(byDay.get(toDayKey(date))?.map((reading) => reading.value) ?? []) };
+  });
+  const periodAverage = average(days.flatMap((day) => day.average == null ? [] : [day.average]));
+  const before = todayReadings.filter((reading) => readingPhase(reading.mealPeriod) === 'Antes');
+  const after = todayReadings.filter((reading) => readingPhase(reading.mealPeriod) === 'Depois');
+  const scale = Math.max(160, ...before.map((reading) => reading.value), ...after.map((reading) => reading.value));
+
+  return (
+    <div className="diary-page metrics-page" ref={content} data-period-direction={direction}>
+      <header className="diary-page-heading">
+        <p className="section-label">Dados dos seus registros</p><h1>Suas métricas</h1>
+        <p className="heading-description">Veja como as medições variaram ao longo do período.</p>
+      </header>
+      <div className="metrics-period">
+        <div key={period}><img src="/glucolog/date.svg" alt="" /><span className="desktop-label">{intervalFormat.formatRange(start, today)}</span>
+          <span className="mobile-label">{shortDayMonth.formatRange(start, today).replaceAll('.', '')}</span></div>
+        <select className="gluco-input" aria-label="Período das métricas" value={period} onChange={(event) => changePeriod(Number(event.target.value))}>
+          {[7, 14, 30].map((count) => <option key={count} value={count}>{count} dias</option>)}
+        </select>
+      </div>
+
+      <div className="metrics-kpis">
+        <section data-reveal className="diary-card metric-kpi">
+          <h2>Média · {period} dias</h2><p><strong>{periodAverage == null ? '—' : <MetricNumber key={period} value={periodAverage} />}</strong> <small>mg/dL</small></p>
+          <span>Médias diárias</span>
         </section>
+        <section data-reveal className="diary-card metric-kpi metrics-spotlight">
+          <h2>Última leitura</h2><p><strong>{latest ? <MetricNumber key={period} value={latest.value} /> : '—'}</strong> <small>mg/dL</small></p>
+          <span>{latest ? `${toDayKey(latest.createdAt) === todayKey ? 'Hoje' : dayMonth.format(new Date(latest.createdAt))}, ${formatTime(latest.createdAt)}` : 'Sem registro'}</span>
+        </section>
+        <section data-reveal className="diary-card metric-kpi">
+          <h2>Registros hoje</h2><p><strong><MetricNumber key={period} value={todayReadings.length} /></strong></p><span>{dayMonth.format(today)}</span>
+        </section>
+      </div>
+
+      <div className="metrics-grid">
+        <section data-reveal className="diary-card metrics-chart" aria-labelledby="metrics-chart-heading">
+          <h2 id="metrics-chart-heading">Glicemia ao longo do tempo</h2>
+          <p className="muted">Média diária dos registros · mg/dL</p>
+          <GlucoseChart key={period} days={days} />
+        </section>
+        <div className="metrics-side">
+          <section data-reveal className="diary-card metrics-comparison">
+            <h2>Antes e depois das refeições</h2><p className="muted">Hoje · Média dos registros por momento</p>
+            <PhaseAverage label="Antes" readings={before} scale={scale} />
+            <PhaseAverage label="Depois" readings={after} scale={scale} />
+          </section>
+          <section data-reveal className="diary-guide metrics-guide">
+            <div><p className="section-label">Leitura dos gráficos</p><h2>Encontre seus padrões</h2><p>Compare as medições antes e depois das refeições.</p></div>
+            <img src="/glucolog/mascot-pointing.png" alt="" />
+          </section>
+        </div>
       </div>
     </div>
   );
-};
+}

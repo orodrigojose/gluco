@@ -1,0 +1,104 @@
+.metrics-period { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.metrics-period > div { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+.metrics-period select {
+  inline-size: auto; min-block-size: 38px; padding-inline: 12px 31px; color: var(--brand);
+  font-size: 13px; font-weight: 700; appearance: none; background: var(--surface) url('/glucolog/select-chevron.svg') right 12px center no-repeat;
+}
+.metrics-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.metric-kpi { display: grid; align-content: start; gap: 5px; }
+.diary-card.metric-kpi h2 { font-size: 13px; line-height: 1.35; color: var(--text-muted); letter-spacing: 0; font-weight: 700; }
+.metric-kpi p { white-space: nowrap; }
+.metric-kpi p strong { font-size: 34px; line-height: 1.1; font-weight: 850; letter-spacing: -.055em; }
+.metric-kpi small, .metric-kpi > span { color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.metric-kpi > span { margin-block-start: 3px; font-size: 12px; }
+.metrics-spotlight { background: var(--brand-wash); color: var(--brand); }
+.diary-card.metrics-spotlight h2 { color: var(--brand); }
+.metrics-grid { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.metrics-side { display: grid; gap: 17px; }
+.metrics-chart > p, .metrics-comparison > p { margin-block-start: 5px; font-size: 12px; font-weight: 550; }
+.metrics-chart h2 { font-size: 23px; }
+.metrics-plot { position: relative; margin-block: 9px 8px; color: var(--brand); }
+.metrics-plot svg { display: block; inline-size: 100%; min-block-size: 143px; }
+.metrics-plot text { fill: var(--text-muted); font-size: 12px; font-weight: 600; }
+.metrics-plot .plot-today { fill: var(--brand); font-weight: 800; }
+.plot-gridline { stroke: var(--border-strong); stroke-dasharray: 3 4; opacity: .8; }
+.plot-area { fill: var(--brand-wash); }
+.plot-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.plot-dot { fill: var(--surface); stroke: currentColor; stroke-width: 1.7; }
+.plot-dot-current { fill: currentColor; }
+.chart-tooltip { position: absolute; inset: 0 10px auto auto; border-radius: 8px; background: var(--brand-wash); padding: 4px 8px; font-size: 11px; pointer-events: none; }
+.chart-extremes { display: flex; justify-content: space-between; gap: 8px; }
+.chart-extremes dt { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.chart-extremes dd { font-size: 15px; font-weight: 750; margin-block-start: 3px; }
+.chart-empty { padding-block: 42px; }
+.metrics-comparison { display: grid; gap: 8px; }
+.metrics-comparison > p { margin-block-start: -4px; }
+.phase-average { display: grid; gap: 6px; margin-block-start: 4px; }
+.phase-average > div:first-child { display: flex; justify-content: space-between; gap: 7px; font-size: 13px; font-weight: 700; }
+.phase-average > div:first-child > span { color: var(--text-muted); }
+.phase-track { height: 7px; border-radius: 999px; background: var(--brand-wash); overflow: hidden; }
+.phase-track span { display: block; height: 100%; border-radius: inherit; background: #679cf0; }
+.phase-average:last-child .phase-track span { background: var(--brand); }
+.metrics-guide { padding: 12px 14px; }
+.metrics-guide h2 { font-size: 15px; }
+.metrics-guide p:not(.section-label) { font-size: 11px; }
+.metrics-guide img { flex: none; inline-size: 54px; block-size: 54px; object-fit: contain; }
+
+@media (max-width: 760px) {
+  .metrics-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .metrics-period > div { font-size: 12px; }
+  .metrics-period select { min-block-size: 33px; font-size: 11px; }
+  .metrics-kpis { gap: 8px; }
+  .metric-kpi { padding: 10px 9px; }
+  .diary-card.metric-kpi h2, .metric-kpi > span { font-size: 10px; }
+  .metric-kpi p strong { font-size: 24px; }
+  .metric-kpi small { font-size: 8px; }
+  .metrics-side { gap: 14px; }
+  .metrics-plot svg { min-block-size: 134px; }
+  .metrics-plot text { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .metrics-plot[data-metric-motion-state='pending'] .plot-series {
+    clip-path: inset(0 100% 0 0) view-box;
+  }
+  .metrics-plot[data-metric-motion-state='animated'] .plot-series {
+    animation: draw-metric-series 720ms cubic-bezier(.22, .66, .36, 1) var(--metric-delay, 0ms) backwards;
+  }
+}
+
+@keyframes draw-metric-series {
+  from { clip-path: inset(0 100% 0 0) view-box; }
+  to { clip-path: inset(0) view-box; }
+}
+
+:root[data-theme='dark'] .metrics-period select {
+  appearance: auto;
+  background-image: none;
+  padding-inline-end: 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .metrics-page[data-period-direction='1'] { --period-offset: -12px; }
+  .metrics-page[data-period-direction='-1'] { --period-offset: 12px; }
+
+  .metrics-page:not([data-period-direction='0']) {
+    .metrics-period > div,
+    .metrics-plot[data-metric-motion-state='animated'] > svg {
+      animation: period-enter 310ms var(--motion-ease-out) backwards;
+    }
+
+    .metrics-plot[data-metric-motion-state='animated'] .plot-series {
+      animation-duration: 520ms;
+    }
+
+    .metric-number[data-metric-motion-state='animated'] .metric-digits {
+      animation-duration: 310ms;
+    }
+  }
+}
+
+@keyframes period-enter {
+  from { opacity: 0; transform: translateX(var(--period-offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}

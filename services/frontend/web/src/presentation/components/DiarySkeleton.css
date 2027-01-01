@@ -1,0 +1,173 @@
+.diary-skeleton {
+  --skeleton-fill: color-mix(in srgb, var(--surface-muted), var(--border-strong) 27%);
+  --skeleton-highlight: color-mix(in srgb, var(--surface), var(--brand-wash) 28%);
+  display: grid;
+  gap: 22px;
+}
+
+.skeleton-block {
+  display: block;
+  min-inline-size: 0;
+  border-radius: 6px;
+  background-color: var(--skeleton-fill);
+}
+
+.skeleton-heading, .skeleton-lines, .skeleton-list, .skeleton-stack {
+  display: grid;
+  align-content: start;
+}
+
+.skeleton-heading { gap: 8px; }
+.skeleton-label { inline-size: 102px; block-size: 10px; }
+.skeleton-title { inline-size: min(57%, 252px); block-size: 42px; }
+.skeleton-caption { inline-size: min(75%, 235px); block-size: 14px; }
+.skeleton-lines { gap: 8px; flex: 1; min-inline-size: 0; }
+.skeleton-lines > span:first-child { inline-size: min(65%, 180px); block-size: 13px; }
+.skeleton-lines > span:last-child { inline-size: min(82%, 225px); block-size: 10px; opacity: .72; }
+.skeleton-stack, .skeleton-list { gap: 16px; }
+
+.skeleton-card {
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--surface);
+}
+
+.skeleton-today-grid, .skeleton-history-grid, .skeleton-metrics-grid, .skeleton-profile-grid {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.skeleton-today-grid { grid-template-columns: minmax(0, 386fr) minmax(0, 542fr); gap: 24px; }
+.skeleton-latest { display: grid; justify-items: center; align-content: start; gap: 12px; padding: 24px 20px 22px; }
+.skeleton-latest .skeleton-label { inline-size: 56%; }
+.skeleton-number { inline-size: min(62%, 185px); block-size: 93px; border-radius: 13px; }
+.skeleton-note { inline-size: 100%; block-size: 78px; border-radius: 14px; margin-block-start: 6px; }
+.skeleton-summary { min-block-size: 158px; }
+.skeleton-trail { display: grid; gap: 20px; }
+.skeleton-meal { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+.skeleton-meal:nth-child(2) { flex-direction: row-reverse; }
+.skeleton-meal .skeleton-card { flex: 1; min-block-size: 88px; display: flex; align-items: center; }
+.skeleton-marker { flex: 0 0 58px; block-size: 52px; border-radius: 50%; }
+
+.skeleton-history-guide {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 24px; min-block-size: 176px; background: var(--brand-wash);
+}
+
+.skeleton-guide-art { inline-size: 94px; block-size: 94px; border-radius: 42%; }
+.skeleton-history-grid { grid-template-columns: minmax(0, 2.18fr) minmax(0, 1fr); }
+.skeleton-tabs { display: flex; gap: 6px; }
+.skeleton-tabs .skeleton-block { inline-size: 50px; block-size: 27px; }
+.skeleton-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.skeleton-calendar .skeleton-block { block-size: 36px; }
+
+.skeleton-period { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.skeleton-period .skeleton-lines:last-child { justify-items: end; }
+.skeleton-control { inline-size: 82px; block-size: 38px; }
+.skeleton-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.skeleton-kpis > :nth-child(2) { background: var(--brand-wash); }
+.skeleton-metric { inline-size: 39%; block-size: 30px; margin-block-end: 9px; }
+.skeleton-metrics-grid { grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr); }
+.skeleton-chart {
+  display: grid; align-content: space-between; inline-size: 100%;
+  aspect-ratio: 3.2; min-block-size: 143px; padding-block: 10px;
+}
+.skeleton-chart .skeleton-block { block-size: 3px; }
+
+.diary-skeleton[data-skeleton-page='profile'] .skeleton-heading
+  :is(.skeleton-label, .skeleton-caption) { display: none; }
+
+.skeleton-profile-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); }
+.skeleton-profile-card { position: relative; overflow: hidden; }
+.skeleton-cover { block-size: 118px; margin: -16px -16px 0; border-radius: 0; }
+.skeleton-avatar {
+  position: relative; inline-size: 84px; block-size: 84px; margin: -44px 0 12px;
+  border: 4px solid var(--surface); border-radius: 50%;
+}
+
+.diary-boot {
+  --skeleton-fill: var(--border);
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+
+.diary-boot-sidebar {
+  padding: 24px 17px; border-inline-end: 1px solid var(--border); background: var(--surface);
+}
+.diary-boot-nav { display: grid; gap: 12px; margin-block-start: 45px; }
+.diary-boot-nav .skeleton-block { block-size: 36px; }
+.diary-boot-topbar {
+  display: flex; align-items: center; min-block-size: 56px;
+  padding-inline: 16px; background: var(--surface); border-block-end: 1px solid var(--border);
+}
+.diary-boot:has([data-skeleton-page='profile']) .diary-boot-topbar {
+  min-block-size: 46px;
+}
+.diary-boot-topbar .gluco-brand { display: none; }
+.diary-boot-main { max-inline-size: 1500px; margin-inline: auto; padding: 24px 32px 36px; }
+
+.diary-stage { position: relative; }
+.diary-refresh {
+  position: absolute; z-index: 1; inset: -7px 0 auto; block-size: 2px;
+  overflow: hidden; pointer-events: none; background: var(--brand-wash); border-radius: 999px;
+}
+.diary-refresh::after {
+  content: ''; display: block; inline-size: 32%; block-size: 100%; background: var(--brand); border-radius: inherit;
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .diary-boot { grid-template-columns: 188px minmax(0, 1fr); }
+  .diary-boot-main { padding-inline: 24px; }
+}
+
+@media (max-width: 760px) {
+  .diary-skeleton { gap: 14px; }
+  .skeleton-today-grid, .skeleton-history-grid, .skeleton-metrics-grid, .skeleton-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .skeleton-title { block-size: 33px; }
+  .skeleton-number { block-size: 77px; }
+  .skeleton-latest { justify-items: start; padding: 16px 18px; }
+  .skeleton-summary { display: none; }
+  .skeleton-history-guide { min-block-size: 112px; padding: 12px 13px; }
+  .skeleton-guide-art { inline-size: 60px; block-size: 60px; }
+  .skeleton-calendar .skeleton-block { block-size: 29px; }
+  .skeleton-kpis { gap: 8px; }
+  .skeleton-kpis .skeleton-card { padding: 10px 9px; }
+  .skeleton-cover { block-size: 101px; }
+  .diary-boot { grid-template-columns: minmax(0, 1fr); }
+  .diary-boot-sidebar { display: none; }
+  .diary-boot-topbar { min-block-size: 54px; }
+  .diary-boot:has([data-skeleton-page='profile']) .diary-boot-topbar {
+    min-block-size: 51px;
+  }
+  .diary-boot-topbar .gluco-brand { display: inline-flex; }
+  .diary-boot-main { padding: 16px 16px 100px; }
+  .diary-boot-main:has([data-skeleton-page='today']) { padding-inline: 20px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diary-skeleton .skeleton-block {
+    background-image: linear-gradient(105deg, transparent 28%, var(--skeleton-highlight) 50%, transparent 72%);
+    background-size: 260% 100%;
+    background-position: 125% 0;
+    animation: skeleton-sweep 1.65s ease-in-out 150ms infinite;
+  }
+
+  .diary-refresh::after { animation: refresh-sweep 1.15s ease-in-out infinite; }
+}
+
+@keyframes skeleton-sweep {
+  0% { background-position: 125% 0; }
+  75%, 100% { background-position: -25% 0; }
+}
+
+@keyframes refresh-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(320%); }
+}
